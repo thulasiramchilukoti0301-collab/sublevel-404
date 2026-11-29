@@ -1,6 +1,16 @@
-.errorPage { display: flex; min-height: 100svh; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.5rem, 8vw, 7rem); background: radial-gradient(ellipse at 70% 50%, rgb(116 34 28 / 15%), transparent 55%), var(--background); }
-.eyebrow { color: var(--emergency); font: 700 0.72rem/1.5 var(--font-mono); letter-spacing: 0.13em; }
-.errorPage h1 { max-width: 760px; margin: 1.5rem 0 1rem; font-size: clamp(2.8rem, 9vw, 6rem); line-height: 0.95; letter-spacing: -0.06em; }
-.errorPage > p:not(.eyebrow) { max-width: 34rem; color: var(--text-muted); line-height: 1.7; }
-.homeLink { display: inline-block; margin-top: 2rem; border: 1px solid var(--amber); padding: 0.85rem 1.1rem; color: var(--amber); font: 700 0.8rem var(--font-mono); }
-.homeLink:hover, .homeLink:focus-visible { background: var(--amber); color: var(--surface); }
+﻿.page { min-height: 100svh; padding: clamp(1.25rem, 5vw, 4rem); background: radial-gradient(ellipse at top right, #24302b 0, transparent 60%), var(--background); }
+.header, .footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font: 700 0.7rem var(--font-mono); letter-spacing: 0.12em; }
+.header { padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.brand { color: var(--amber); }
+.status { color: var(--crt); }
+.hero { max-width: 960px; padding: clamp(4rem, 10vw, 8rem) 0; }
+.eyebrow { color: var(--amber); font: 700 0.7rem/1.6 var(--font-mono); letter-spacing: 0.12em; }
+.hero h1 { margin: 1.5rem 0; font-size: clamp(2.7rem, 6.5vw, 6rem); line-height: 1.02; letter-spacing: -0.055em; }
+.description { max-width: 39rem; color: var(--text-muted); font-size: 1.1rem; line-height: 1.8; }
+.archive { display: inline-flex; gap: 1.5rem; margin-top: 2rem; padding: 1rem 1.2rem; background: var(--amber); color: var(--surface); font: 700 0.8rem/1.5 var(--font-mono); }
+.archive:hover { background: var(--text); }
+.details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; padding: 2rem 0 3rem; border-top: 1px solid var(--line); }
+.details h2 { margin: 0.8rem 0; font-size: 1.25rem; }
+.details p:last-child { max-width: 30rem; color: var(--text-muted); line-height: 1.7; }
+.footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--text-muted); font-size: 0.6rem; }
+@media (max-width: 600px) { .details { grid-template-columns: 1fr; gap: 2rem; } }

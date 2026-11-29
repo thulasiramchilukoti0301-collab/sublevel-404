@@ -10,6 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## SUBLEVEL 404 architecture
 
+- `/` is the fictional facility homepage. Its archive link intentionally targets the missing `/archives/sector-04` URL; do not create that route. `app/not-found.tsx` mounts the interactive experience, beginning with a plain-language 404 explanation and direct home link. Preserve genuine HTTP 404 responses for unmatched URLs.
+
 - `app/` owns route entry points and the root layout. Keep the homepage and shared shell lightweight; do not add gameplay systems here.
 - `app/components/shared/ExperienceShell.tsx` owns run state, scene transitions, persistent home and mute controls, and replay reset. Its CSS module owns shell presentation; `types.ts` is the shared contract source.
 - Part A's implementation and styles are owned by **Thulasi** in `app/components/part-a/PartA.tsx` and `PartA.module.css`. The homepage at `app/page.tsx` is also owned by **Thulasi**.

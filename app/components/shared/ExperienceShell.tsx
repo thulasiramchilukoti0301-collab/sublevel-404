@@ -21,7 +21,7 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
       <header className={styles.header}>
         <Link className={styles.brand} href="/" aria-label="SUBLEVEL 404 home">SUBLEVEL <span>404</span></Link>
         <div className={styles.controls}>
-          {scene !== "home" && <Link className={styles.control} href="/">Return home</Link>}
+          <Link className={styles.control} href="/">Return home</Link>
           {scene !== "home" && scene !== "complete" && (
             <button className={styles.control} type="button" onClick={() => setMuted((value) => !value)} aria-pressed={muted}>
               {muted ? "Sound off" : "Sound on"}
@@ -34,8 +34,8 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
         {scene === "home" && (
           <section className={styles.intro} aria-labelledby="home-title">
             <p className={styles.eyebrow}><span className={styles.signal} /> TRANSMISSION RECEIVED · 02:14 AM</p>
-            <h1 id="home-title">Something is moving <span>below.</span></h1>
-            <p className={styles.description}>A routine systems check has become an unanswered signal. The lower levels are still powered. Someone—or something—left the lights on.</p>
+            <h1 id="home-title">404 — Page not found</h1>
+            <p className={styles.description}>We couldn’t find the page at this address. The link may be outdated or the address may be incorrect. Return home, or investigate the unexplained signal from the lower levels.</p>
             <button className={styles.startButton} type="button" onClick={start}>Investigate the signal <span aria-hidden="true">→</span></button>
             <p className={styles.meta}>FIELD LOG 004 · FACILITY STATUS UNKNOWN</p>
           </section>
