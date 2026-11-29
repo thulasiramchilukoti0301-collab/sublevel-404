@@ -1,0 +1,6 @@
+.errorPage { display: flex; min-height: 100svh; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.5rem, 8vw, 7rem); background: radial-gradient(ellipse at 70% 50%, rgb(116 34 28 / 15%), transparent 55%), var(--background); }
+.eyebrow { color: var(--emergency); font: 700 0.72rem/1.5 var(--font-mono); letter-spacing: 0.13em; }
+.errorPage h1 { max-width: 760px; margin: 1.5rem 0 1rem; font-size: clamp(2.8rem, 9vw, 6rem); line-height: 0.95; letter-spacing: -0.06em; }
+.errorPage > p:not(.eyebrow) { max-width: 34rem; color: var(--text-muted); line-height: 1.7; }
+.homeLink { display: inline-block; margin-top: 2rem; border: 1px solid var(--amber); padding: 0.85rem 1.1rem; color: var(--amber); font: 700 0.8rem var(--font-mono); }
+.homeLink:hover, .homeLink:focus-visible { background: var(--amber); color: var(--surface); }

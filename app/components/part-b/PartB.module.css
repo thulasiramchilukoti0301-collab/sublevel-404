@@ -1,0 +1,15 @@
+.scene {
+  width: min(100%, 760px);
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, rgb(23 27 29 / 96%), rgb(12 15 16 / 96%));
+  box-shadow: 0 0 70px rgb(0 0 0 / 35%), inset 3px 0 var(--crt);
+}
+
+.label, .status { color: var(--crt); font: 700 0.72rem/1.4 var(--font-mono); letter-spacing: 0.12em; }
+.scene h1 { margin: 1.25rem 0 0.8rem; font-size: clamp(2rem, 6vw, 4.25rem); line-height: 0.98; letter-spacing: -0.045em; }
+.copy { max-width: 34rem; color: var(--text-muted); font-size: 1.05rem; line-height: 1.7; }
+.keycard { display: inline-flex; gap: 0.6rem; margin: 1.5rem 0 0; padding: 0.65rem 0.8rem; border: 1px solid rgb(145 205 139 / 45%); color: var(--crt); font: 700 0.75rem var(--font-mono); letter-spacing: 0.08em; }
+.status { margin: 1.5rem 0; color: var(--amber); }
+.action { border: 1px solid var(--crt); padding: 0.85rem 1rem; background: transparent; color: var(--crt); font: 700 0.82rem var(--font-mono); cursor: pointer; }
+.action:hover, .action:focus-visible { background: var(--crt); color: var(--surface); }

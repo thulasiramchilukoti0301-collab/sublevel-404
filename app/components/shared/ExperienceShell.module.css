@@ -1,0 +1,24 @@
+.shell { position: relative; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; padding: clamp(1.1rem, 4vw, 2.75rem); background: radial-gradient(ellipse at 72% 44%, rgb(76 34 24 / 16%), transparent 48%), var(--background); }
+.shell::before { position: absolute; inset: 0; z-index: 0; pointer-events: none; content: ""; opacity: 0.12; background: repeating-linear-gradient(0deg, transparent 0 3px, rgb(195 210 183 / 15%) 4px); }
+.header, .content, .footer { position: relative; z-index: 1; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brand { color: var(--text); font: 800 0.85rem var(--font-mono); letter-spacing: 0.14em; }
+.brand span { color: var(--amber); }
+.controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.65rem; }
+.control { border: 1px solid var(--line); padding: 0.55rem 0.75rem; background: rgb(18 21 22 / 75%); color: var(--text-muted); font: 600 0.7rem var(--font-mono); cursor: pointer; }
+.control:hover, .control:focus-visible { border-color: var(--amber); color: var(--amber); }
+.content { display: grid; flex: 1; place-items: center; padding: 3rem 0; }
+.intro, .completion { width: min(100%, 760px); }
+.eyebrow, .meta { color: var(--amber); font: 700 0.7rem/1.5 var(--font-mono); letter-spacing: 0.13em; }
+.signal { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.4rem; border-radius: 50%; background: var(--emergency); box-shadow: 0 0 12px var(--emergency); animation: pulse 1.8s infinite; }
+.intro h1, .completion h1 { max-width: 700px; margin: 1.5rem 0 1.2rem; font-size: clamp(3.1rem, 9vw, 7rem); line-height: 0.9; letter-spacing: -0.065em; }
+.intro h1 span { color: var(--amber); }
+.description { max-width: 34rem; color: var(--text-muted); font-size: clamp(1rem, 2vw, 1.15rem); line-height: 1.75; }
+.startButton { margin-top: 2rem; border: 1px solid var(--amber); padding: 1rem 1.2rem; background: var(--amber); color: var(--surface); font: 700 0.8rem var(--font-mono); cursor: pointer; transition: background 150ms ease, color 150ms ease; }
+.startButton:hover, .startButton:focus-visible { background: transparent; color: var(--amber); }
+.startButton span { margin-left: 1rem; }
+.meta { margin-top: 3rem; color: var(--text-dim); font-size: 0.62rem; }
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; border-top: 1px solid var(--line); padding-top: 1rem; color: var(--text-dim); font: 600 0.62rem var(--font-mono); letter-spacing: 0.1em; }
+.footer b { color: var(--crt); }
+@keyframes pulse { 50% { opacity: 0.4; box-shadow: 0 0 3px var(--emergency); } }
+@media (prefers-reduced-motion: reduce) { .signal { animation: none; } .startButton { transition: none; } }
