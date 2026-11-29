@@ -1,0 +1,22 @@
+﻿.radio { position: relative; z-index: 6; width: min(100%, 460px); margin: 0 auto; padding: 20px; border: 3px solid #5e675a; border-radius: 8px; background: repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 4px), #202721; box-shadow: inset 0 0 0 3px #111710, 0 12px 40px #000b; color: #d7dfce; }
+.heading { display: flex; justify-content: space-between; gap: 12px; font-size: 10px; letter-spacing: .1em; color: #c8b078; }
+.instrument { display: flex; align-items: center; gap: 20px; margin: 18px 0; }
+.dial { width: 76px; height: 76px; flex-shrink: 0; border-radius: 50%; border: 5px solid #10170f; background: repeating-conic-gradient(#67705e 0deg 3deg, #252c23 3deg 9deg); box-shadow: 0 4px 5px #000; }
+.dial span { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle, #4a5441 50%, transparent 52%); position: relative; }
+.dial span::after { content: ""; position: absolute; left: 48%; top: 7%; width: 3px; height: 20px; background: #e4ce91; }
+.readout { flex: 1; min-width: 0; background: #080f09; padding: 10px; box-shadow: inset 0 0 10px #000; }
+.readout output { display: block; color: #b2d58b; font-size: clamp(22px, 4vw, 30px); text-shadow: 0 0 9px #659442; }
+.readout small { font-size: 11px; }
+.readout label { display: block; margin-top: 8px; font-size: 9px; }
+.readout meter { width: 100%; height: 12px; accent-color: #a0cd7c; }
+.label { display: block; font-size: 12px; margin-bottom: 8px; }
+.radio input { width: 100%; min-height: 36px; accent-color: #c5ad73; cursor: ew-resize; }
+.radio input:focus-visible { outline: 2px solid #cae6b1; outline-offset: 3px; }
+.adjust { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 10px; }
+.adjust button { min-height: 44px; padding: 8px 12px; background: #414b3a; color: #f1e9ce; border: 1px solid #78846c; border-radius: 4px; cursor: pointer; }
+.adjust button:disabled { opacity: .45; cursor: default; }
+.clue { margin-top: 14px; font-size: 11px; line-height: 1.6; color: #bfbea6; }
+.subtitle { min-height: 70px; margin-top: 12px; padding: 12px; border-left: 2px solid #a4cf84; background: #101810; font-size: 13px; line-height: 1.65; }
+.dial { position: relative; }
+.dial input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; z-index: 1; }
+.dial:focus-within { outline: 3px solid #cae6b1; outline-offset: 5px; }
