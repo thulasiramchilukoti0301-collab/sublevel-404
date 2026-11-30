@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import Image from "next/image";
 import { gsap } from "gsap";
 import type { PartProps } from "../shared/types";
 import { corridorReducer, initialCorridor, type CorridorAction } from "./corridor-state";
@@ -22,6 +23,7 @@ export default function Corridor({ muted, onComplete }: PartProps) {
   const scene = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const audio = useRef<AudioContext | null>(null);
+  const [figureSrc, setFigureSrc] = useState("/assets/part-a/creature.png");
   const completed = useRef(false);
   const keycard = useRef<HTMLDivElement>(null);
   const [cardBack, setCardBack] = useState(false);
@@ -113,10 +115,13 @@ export default function Corridor({ muted, onComplete }: PartProps) {
           <div className={styles.pipes} /><div className={styles.light} />
           <div className={styles.exit}>EXIT →<br /><small>GRILLE LOCKED</small></div>
           <div className={styles.alcove}>MAINTENANCE</div>
-          {(step === "junction" || encounter) && <svg data-creature className={styles.creature} viewBox="0 0 160 420">
-            <path d="M77 9 C106 -3 106 40 94 55 L113 86 L119 175 L151 284 L140 301 L99 198 L97 268 L125 399 L104 412 L74 293 L59 409 L35 414 L50 261 L51 164 L21 279 L9 271 L33 132 L47 78 L67 55 C48 36 54 13 77 9Z" />
-            <path d="M80 67 L92 163 L68 248" className={styles.creatureSeam} />
-          </svg>}
+          <div className={styles.backplate} />
+          {(step === "junction" || encounter) && (
+            <div data-creature className={styles.creature}>
+              <Image src={figureSrc} alt="" fill unoptimized className={styles.figureArt}
+                onError={() => setFigureSrc("/assets/part-a/corridor-figure.svg")} />
+            </div>
+          )}
           <div className={styles.mist} /><div className={styles.shade} />
         </div>
         {safe && <div className={styles.tray}><span>MAINT. / 03</span>{step === "keycard" && <div className={styles.card}>03<br /><small>ACCESS</small></div>}</div>}

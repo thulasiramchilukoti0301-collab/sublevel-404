@@ -1,4 +1,4 @@
-﻿.corridor { width: 100%; min-width: 0; position: relative; isolation: isolate; overflow: hidden; background: #080c0c; border: 1px solid #41483c; color: #d5ddd1; font-family: var(--font-mono); }
+.corridor { width: 100%; min-width: 0; position: relative; isolation: isolate; overflow: hidden; background: #080c0c; border: 1px solid #41483c; color: #d5ddd1; font-family: var(--font-mono); }
 .scene { height: clamp(300px, 49vw, 560px); position: relative; overflow: hidden; background: #050807; }
 .depth { position: absolute; inset: 0; perspective: 650px; transform-origin: center 55%; }
 .ceiling { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 61% 43%, 39% 43%); background: repeating-linear-gradient(90deg, #212720 0 40px, #111b14 42px 46px); }
@@ -61,3 +61,31 @@
 .inspectButton { min-height: 44px; padding: 12px 18px; border: 1px solid #8c9d77; background: #283522; color: #e1e9d6; cursor: pointer; font: 12px var(--font-mono); }
 .inspectButton:focus-visible { outline: 3px solid #e2ca88; outline-offset: 4px; }
 .inventory { font-size: 12px; line-height: 1.7; color: #b7d99b; border: 1px solid #657c4e; padding: 12px; background: #1b2a18; }
+
+.backplate { position: absolute; inset: 0; background: url("/assets/part-a/corridor.png") 56% center / cover no-repeat, url("/assets/part-a/corridor-depth.svg") center / cover no-repeat; }
+.creature { width: 30%; left: 41%; filter: none; }
+.backplate::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 56% 18%, #c5d6a522, transparent 55%); animation: wavering 7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .backplate::after { animation: none; } }
+.figureArt { object-fit: contain; object-position: center bottom; }
+.shade { opacity: .52; }
+@media (min-width: 761px) {
+  .corridor { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr); align-items: center; }
+  .scene { height: 100%; }
+  .topbar { width: 58%; }
+  .story { position: static; width: 100%; margin: 0; padding: clamp(14px, 2vw, 32px); }
+  .story h2 { font-size: clamp(22px, 2.4vw, 36px); margin-bottom: 10px; }
+  .story > p:not(.location):not(.sound):not(.hint) { line-height: 1.55; }
+  .receiver { padding: 12px; margin-top: 12px; }
+  .choices { gap: 6px; }
+  .choices button { min-height: 44px; padding: 9px 12px; }
+  .inspection { position: absolute; left: 3%; bottom: 7%; width: min(45%, 365px); margin: 0; padding: 14px; background: #141b15f2; }
+  .hint { display: none; }
+}
+@media (max-width: 760px) {
+  .scene { height: clamp(195px, 34svh, 300px); }
+  .story { padding: 14px; margin: 0; }
+  .receiver { margin-top: 10px; }
+  .sound { margin-block: 10px; }
+  .inspection { margin: 10px 0; padding: 12px; }
+  .hint { display: none; }
+}

@@ -138,7 +138,7 @@ export default function PartA({ muted, onComplete }: PartProps) {
     setNotice(receiver === "lifted" ? "Receiver returned to its cradle." : "You lift the receiver. Only a low carrier tone answers.");
   }
 
-  if (inCorridor) return <Corridor muted={muted} onComplete={onComplete} />;
+  if (inCorridor) return <div className={styles.stage}><Corridor muted={muted} onComplete={onComplete} /></div>;
 
   return (
     <div className={styles.stage}>

@@ -85,3 +85,33 @@
 .corridorCopy { position: relative; max-width: 580px; padding: 24px; background: #050a06ed; border-left: 2px solid #94ae76; }
 .corridorCopy h2 { margin-bottom: 16px; font-size: clamp(24px, 4vw, 42px); }
 .corridorCopy p { line-height: 1.7; }
+
+/* Adapt the existing shell spacing only while this stage is mounted. */
+main:has(.stage) { padding: clamp(10px, 1.4vw, 22px); overflow: clip; }
+main:has(.stage) > header { position: sticky; top: 0; z-index: 8; background: var(--background); padding-block: 4px; }
+main:has(.stage) > div:has(> .stage) { padding-block: 8px; align-items: stretch; }
+main:has(.stage) > footer { padding-top: 6px; }
+.stage { position: relative; gap: 0; }
+.scene { height: 100%; min-height: 0; --metal: repeating-linear-gradient(1deg, #f2f1cf08 0 1px, transparent 1px 4px), repeating-linear-gradient(93deg, transparent 0 97px, #10151144 98px, transparent 100px), linear-gradient(105deg, #252c2a, #81837a 24%, #4b514d 37%, #333735 53%, #626660 76%, #303532); }
+.camera::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 12%, #e8dbc21c, transparent 48%), linear-gradient(100deg, #02050466, transparent 38% 70%, #03050377); }
+.overhead { height: 5px; background: #f6ecd1; box-shadow: 0 0 8px 2px #f4dbaf, 0 18px 45px 13px #dec99c44, 0 62px 100px 28px #edddbd22; }
+.doorFrame { box-shadow: 0 0 0 5px #131815, 4px 9px 19px #000b, inset 0 6px 14px #000; }
+.caption { min-height: 0; padding: 14px; background: linear-gradient(transparent, #080d0bf5 22%); }
+.caption .hint { font-size: 11px; }
+.stage:has(> section + section) { grid-template-columns: minmax(0, 1fr) clamp(265px, 26vw, 355px); background: #171e19; align-items: center; }
+@media (min-width: 761px) { .stage { height: calc(100svh - 2 * clamp(10px, 1.4vw, 22px) - 84px); } }
+@media (max-width: 760px) {
+  .scene { height: clamp(440px, 64svh, 590px); }
+  .stage:has(> section + section) { grid-template-columns: 1fr; }
+  .stage:has(> section + section) .scene { height: 330px; }
+  .scene[data-receiver="lifted"] .panel, .scene[data-receiver="lifted"] .receiverPanel { top: 23%; gap: 4px; padding-block: 5px; }
+  .scene[data-receiver="lifted"] .receiver { height: 68px; }
+  .caption .chapter, .caption .hint { display: none; }
+}
+
+.backWall, .leftWall, .rightWall, .leftDoor, .rightDoor {
+  background: linear-gradient(100deg, #06090733, transparent 46%, #080c0a55),
+    url("/assets/part-a/metal-texture.png") center / cover no-repeat, var(--metal);
+}
+.leftDoor { background-position: left center; }
+.rightDoor { background-position: right center; }
