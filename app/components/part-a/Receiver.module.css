@@ -116,3 +116,4 @@
   .scale { margin: 0; }
 }
 @media (max-width: 760px) { .radio > div:has([role="tooltip"]) { grid-column: 1 / -1; } }
+.radio{background:#100e0ef5;border-color:#69413e;color:var(--bone)}.heading{color:var(--bone-muted);border-color:#69413e}.readout,.readout output,.subtitle{color:var(--bone)}.label,.clue{color:var(--bone-muted)}.subtitle{border-left:2px solid var(--blood-bright);background:#1b1113}.adjust button{background:var(--charcoal);border-color:#71504c;color:var(--bone)}.adjust button:hover:not(:disabled),.adjust button:focus-visible{background:var(--blood-dark);border-color:var(--blood-bright)}.slider{accent-color:var(--blood-bright)}

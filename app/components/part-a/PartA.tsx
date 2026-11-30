@@ -166,7 +166,7 @@ export default function PartA({ muted, onComplete }: PartProps) {
         {doors === "open" && <button {...hints.bind("enter")} className={styles.proceed} type="button" onClick={() => { setInCorridor(true); setReceiver("available"); }}>Enter the service corridor</button>}
       </div>
     </section>
-    {receiver === "lifted" && !inCorridor && <Receiver muted={muted} connected={connected} onConnect={() => { void audio?.speak("contact"); setConnected(true); setNotice("Elias is connected. The emergency door release is available."); }} />}
+    {receiver === "lifted" && !inCorridor && <Receiver muted={muted} connected={connected} onConnect={() => { setConnected(true); setNotice("Elias is connected. The emergency door release is available."); }} />}
     </div>
   );
 }

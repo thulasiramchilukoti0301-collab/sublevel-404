@@ -11,6 +11,7 @@ const ELIAS_MESSAGE = lines.contact;
 export default function Receiver({ muted, connected, onConnect }: ReceiverProps) {
   // Integer tenths avoid floating-point equality errors at 104.4 MHz.
   const [frequency, setFrequency] = useState(connected ? 1044 : 995);
+  const [dialogueDone, setDialogueDone] = useState(false);
   const audio = usePartAAudio();
   const hints = useSceneHints({ tune: "Drag toward the strongest signal. Use arrows or ± for one small step." },
     connected ? "Frequency locked." : "Drag the needle. Tap ± to fine-tune.");
@@ -21,6 +22,13 @@ export default function Receiver({ muted, connected, onConnect }: ReceiverProps)
     audio?.static(muted || connected ? 0 : 1 - strength / 100);
     return () => audio?.static(0);
   }, [audio, strength, muted, connected]);
+  useEffect(() => {
+    if (!connected || dialogueDone) return;
+    let live = true;
+    if (muted) { const timer = window.setTimeout(() => { if (live) setDialogueDone(true); }, 3500); return () => { live = false; window.clearTimeout(timer); }; }
+    void audio?.speak("contact").then(() => { if (live) setDialogueDone(true); });
+    return () => { live = false; };
+  }, [connected, dialogueDone, muted, audio]);
   function tune(value: number) {
     const next = Math.max(880, Math.min(1080, value));
 
@@ -69,6 +77,7 @@ export default function Receiver({ muted, connected, onConnect }: ReceiverProps)
       <p id="receiver-clue" className={styles.clue}>A scratched service note: “Past one-oh-four. Four small clicks.”</p>
       <p className={styles.subtitle} role="status">{connected ? `Elias: “${ELIAS_MESSAGE}”` : strength > 85 ? "[Static fades] A voice is almost clear. Adjust by one small step." : strength > 40 ? "[Broken voice] …hear… me…? The signal is getting stronger." : "[Broadband static] No clear voice. Try a higher frequency."}</p>
       {connected && <p className={styles.clue}>The emergency door release is now available. Open the elevator doors, then enter the service corridor.</p>}
+      {connected && !dialogueDone && <div className={styles.adjust}><button type="button" onClick={() => { /* The active recording finishes naturally. */ }}>Continue dialogue</button><button type="button" onClick={() => { audio?.stopSpeech(); setDialogueDone(true); }}>Skip dialogue</button></div>}
     </section>
   );
 }

@@ -20,7 +20,7 @@ const descriptions = {
   collected: { title: "Keycard secured", text: "You slip the maintenance keycard into your pocket. The passage beyond the service bay is clear.", warning: lines.keycard, sound: "[104.4 MHz · signal stable]" },
 };
 
-export default function Corridor({ onComplete }: PartProps) {
+export default function Corridor({ onComplete, muted }: PartProps) {
   const [state, dispatch] = useReducer(corridorReducer, initialCorridor);
   const scene = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -29,6 +29,7 @@ export default function Corridor({ onComplete }: PartProps) {
   const completed = useRef(false);
   const keycard = useRef<HTMLDivElement>(null);
   const [cardBack, setCardBack] = useState(false);
+  const [dialogueDone, setDialogueDone] = useState(false);
   const { step, hasBrace, route } = state;
   const encounter = step === "encounter" || step === "fleeing";
   const safe = step === "safe" || step === "keycard" || step === "collected";
@@ -71,18 +72,20 @@ export default function Corridor({ onComplete }: PartProps) {
     const motion = gsap.matchMedia();
     motion.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.fromTo(scene.current, { scale: 1.035, x: step === "fleeing" ? -12 : 0 }, { scale: 1, x: 0, duration: 0.8, ease: "power2.out" });
-      if (step === "encounter") {
-        gsap.fromTo("[data-creature]", { scale: 0.55, opacity: 0.3 }, { scale: 1, opacity: 1, duration: 5, ease: "power1.inOut" });
-      }
     }, scene);
     return () => motion.revert();
   }, [step]);
 
   useEffect(() => {
     audio?.setScene(step);
-    if (step === "encounter") void audio?.speak("warning");
-    if (step === "collected") void audio?.speak("keycard");
-  }, [audio, step]);
+    if (step !== "encounter" && step !== "collected") return;
+    let live = true;
+    const clip = step === "encounter" ? "warning" : "keycard";
+    if (muted) { const timer = window.setTimeout(() => { if (live) setDialogueDone(true); }, 3500); return () => { live = false; window.clearTimeout(timer); }; }
+    void audio?.speak(clip).then(() => { if (live) setDialogueDone(true); });
+    return () => { live = false; };
+  }, [audio, step, muted]);
+  useEffect(() => { setDialogueDone(false); }, [step]);
   function act(action: CorridorAction) {
 
     dispatch(action);
@@ -135,6 +138,7 @@ export default function Corridor({ onComplete }: PartProps) {
         </section>}
         <div className={styles.receiver}><span>ELIAS / RECEIVER</span><p>“{copy.warning}”</p></div>
         <p className={styles.sound} role="status">{copy.sound}</p>
+        {(step === "encounter" || step === "collected") && !dialogueDone && <div className={styles.choices}><button type="button" onClick={() => { /* Let the active clip finish. */ }}>Continue dialogue</button><button type="button" onClick={() => { audio?.stopSpeech(); setDialogueDone(true); }}>Skip dialogue</button></div>}
         <div className={styles.choices}>
           {step === "threshold" && <button {...hints.bind("advance")} onClick={() => act("advance")}>Walk to the junction</button>}
           {step === "junction" && <>
