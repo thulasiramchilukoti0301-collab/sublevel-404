@@ -115,3 +115,7 @@ main:has(.stage) > footer { padding-top: 6px; }
 }
 .leftDoor { background-position: left center; }
 .rightDoor { background-position: right center; }
+
+.stage [data-hotspot="true"]:not(:disabled) { outline: 1px solid #c1b283aa; outline-offset: 2px; box-shadow: 0 0 9px #d0bb742e; }
+.stage [data-hotspot]:focus-visible { outline: 3px solid var(--crt); outline-offset: 3px; }
+.receiver[aria-disabled="true"] { cursor: default; opacity: .55; }

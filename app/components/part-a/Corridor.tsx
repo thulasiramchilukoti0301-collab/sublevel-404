@@ -5,24 +5,26 @@ import Image from "next/image";
 import { gsap } from "gsap";
 import type { PartProps } from "../shared/types";
 import { corridorReducer, initialCorridor, type CorridorAction } from "./corridor-state";
+import { useSceneHints } from "./SceneHints";
+import { lines, usePartAAudio } from "./audio";
 import styles from "./Corridor.module.css";
 
 const descriptions = {
   threshold: { title: "Beyond the lift", text: "Cold air slips through the door. Ahead, a maintenance junction splits around a concrete column.", warning: "Keep the receiver close. And stay out of the bright light.", sound: "[Distant footsteps. Two slow impacts, then silence.]" },
   junction: { title: "The maintenance junction", text: "A loose steel brace rests beside a service trolley. Beyond it, a tall shape stands beneath a failing strip light.", warning: "Something is moving. That brace could hold a door shut. Take it if you plan to stand your ground.", sound: "[Metal scrapes against concrete.]" },
-  encounter: { title: "It has seen you", text: "The shape unfolds into the corridor. Its shoulders catch the light; its arms hang too low. A fire door stands between you and it.", warning: "Don't try to overpower it. Brace the fire door—or run for the dark maintenance alcove.", sound: "[Footsteps grow closer. The strip light dims.]" },
+  encounter: { title: "It has seen you", text: "The shape unfolds into the corridor. Its shoulders catch the light; its arms hang too low. A fire door stands between you and it.", warning: lines.warning, sound: "[Footsteps grow closer. The strip light dims.]" },
   fleeing: { title: "Choose your cover", text: "You retreat around the column. A green EXIT lamp illuminates a locked grille. The unlit maintenance alcove is open.", warning: "Not the exit sign. The grille is locked. Get into the dark and stay low.", sound: "[Heavy steps follow. Your breathing fills the receiver.]" },
   safe: { title: "A moment of quiet", text: "", warning: "It's passed you. There's a maintenance tray nearby. Look for access credentials.", sound: "[The footsteps recede. A loose pipe ticks overhead.]" },
   failed: { title: "Cut off", text: "", warning: "Back to the junction. You can do this. Use the surroundings.", sound: "[A burst of static. The encounter resets when you are ready.]" },
   keycard: { title: "Maintenance access", text: "Under a folded inspection sheet lies a worn keycard. Turn it over to inspect its magnetic strip and access markings.", warning: "That's it. Take the card. You'll need it for the next door.", sound: "[The corridor is quiet.]" },
-  collected: { title: "Keycard secured", text: "You slip the maintenance keycard into your pocket. The passage beyond the service bay is clear.", warning: "That card still works. There's a maintenance records room beyond the service corridor. I used to work there. Find it.", sound: "[104.4 MHz · signal stable]" },
+  collected: { title: "Keycard secured", text: "You slip the maintenance keycard into your pocket. The passage beyond the service bay is clear.", warning: lines.keycard, sound: "[104.4 MHz · signal stable]" },
 };
 
-export default function Corridor({ muted, onComplete }: PartProps) {
+export default function Corridor({ onComplete }: PartProps) {
   const [state, dispatch] = useReducer(corridorReducer, initialCorridor);
   const scene = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const audio = useRef<AudioContext | null>(null);
+  const audio = usePartAAudio();
   const [figureSrc, setFigureSrc] = useState("/assets/part-a/creature.png");
   const completed = useRef(false);
   const keycard = useRef<HTMLDivElement>(null);
@@ -30,6 +32,29 @@ export default function Corridor({ muted, onComplete }: PartProps) {
   const { step, hasBrace, route } = state;
   const encounter = step === "encounter" || step === "fleeing";
   const safe = step === "safe" || step === "keycard" || step === "collected";
+  const guidance: Record<string, string> = {};
+  switch (step) {
+    case "threshold": guidance.advance = "Follow the service passage to the column."; break;
+    case "junction":
+      guidance.brace = "Carry the loose brace to secure the fire door.";
+      guidance.advance = "Leave the trolley and approach the column.";
+      break;
+    case "encounter":
+      guidance.fight = hasBrace ? "Wedge the fire door with your brace." : "The door has no brace to hold it.";
+      guidance.flee = "Break line of sight around the column.";
+      break;
+    case "fleeing":
+      guidance.hide = "The alcove is beyond the reach of the light.";
+      guidance.exit = "A locked grille blocks the illuminated exit.";
+      break;
+    case "safe": guidance.inspect = "Look beneath the folded inspection sheet."; break;
+    case "keycard":
+      guidance.flip = cardBack ? "Read the clearance on the front." : "Inspect the magnetic strip.";
+      guidance.collect = "Pocket the card for the records room.";
+      break;
+    case "collected": guidance.proceed = "Carry your clearance into the lower level."; break;
+  }
+  const hints = useSceneHints(guidance, Object.values(guidance).join(" "));
   const copy = descriptions[step];
 
   useEffect(() => {
@@ -54,44 +79,12 @@ export default function Corridor({ muted, onComplete }: PartProps) {
   }, [step]);
 
   useEffect(() => {
-    if (muted || step === "failed" || step === "keycard" || step === "collected") return;
-    let context: AudioContext | undefined;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const voices = new Set<OscillatorNode>();
-    try {
-      context = new AudioContext();
-      audio.current = context;
-      const current = context;
-      const footstep = () => {
-        if (current.state !== "running") return;
-        const oscillator = current.createOscillator();
-        const volume = current.createGain();
-        oscillator.frequency.setValueAtTime(encounter ? 64 : 44, current.currentTime);
-        oscillator.frequency.exponentialRampToValueAtTime(25, current.currentTime + 0.18);
-        volume.gain.setValueAtTime(0.001, current.currentTime);
-        volume.gain.linearRampToValueAtTime(encounter ? 0.065 : 0.025, current.currentTime + 0.025);
-        volume.gain.exponentialRampToValueAtTime(0.001, current.currentTime + 0.22);
-        oscillator.connect(volume).connect(current.destination);
-        voices.add(oscillator);
-        oscillator.onended = () => { voices.delete(oscillator); oscillator.disconnect(); volume.disconnect(); };
-        oscillator.start();
-        oscillator.stop(current.currentTime + 0.25);
-      };
-      void current.resume().catch(() => {});
-      timer = setInterval(footstep, encounter ? 850 : 2200);
-    } catch {
-      // Subtitles communicate every audio cue on silent or unsupported devices.
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-      for (const voice of voices) voice.stop();
-      void context?.close().catch(() => {});
-      audio.current = null;
-    };
-  }, [muted, step, encounter]);
-
+    audio?.setScene(step);
+    if (step === "encounter") void audio?.speak("warning");
+    if (step === "collected") void audio?.speak("keycard");
+  }, [audio, step]);
   function act(action: CorridorAction) {
-    if (!muted) void audio.current?.resume().catch(() => {});
+
     dispatch(action);
   }
 
@@ -107,8 +100,8 @@ export default function Corridor({ muted, onComplete }: PartProps) {
 
   return (
     <section className={styles.corridor} data-step={step} aria-label="Service corridor encounter">
-      <div className={styles.scene} ref={scene} aria-hidden="true">
-        <div className={styles.depth}>
+      <div className={styles.scene} ref={scene}>
+        <div className={styles.depth} aria-hidden="true">
           <div className={styles.ceiling} /><div className={styles.floor} />
           <div className={styles.wallLeft} /><div className={styles.wallRight} />
           <div className={styles.frameOne} /><div className={styles.frameTwo} /><div className={styles.frameThree} />
@@ -124,7 +117,8 @@ export default function Corridor({ muted, onComplete }: PartProps) {
           )}
           <div className={styles.mist} /><div className={styles.shade} />
         </div>
-        {safe && <div className={styles.tray}><span>MAINT. / 03</span>{step === "keycard" && <div className={styles.card}>03<br /><small>ACCESS</small></div>}</div>}
+        {safe && <div className={styles.tray} aria-hidden="true"><span>MAINT. / 03</span>{step === "keycard" && <div className={styles.card}>03<br /><small>ACCESS</small></div>}</div>}
+        {step === "safe" && <button type="button" className={styles.trayHotspot} {...hints.bind("inspect")} onClick={() => act("inspect")} aria-label="Inspect the maintenance tray" />}
       </div>
       <div className={styles.topbar}><span>02 / SERVICE CORRIDOR</span><span>104.4 MHz</span></div>
       <div className={styles.story}>
@@ -136,31 +130,31 @@ export default function Corridor({ muted, onComplete }: PartProps) {
             <span className={styles.cardIssuer}>SUBLEVEL / FACILITIES</span>
             {cardBack ? <><div className={styles.magneticStrip} /><p>Magnetic strip intact</p><small>AUTHORIZED ACCESS: MAINTENANCE RECORDS<br />RETURN TO FACILITIES CONTROL</small></> : <><span className={styles.cardChip} aria-hidden="true" /><h3>Maintenance Access</h3><p>Clearance Level <strong>03</strong></p><span className={styles.cardSerial}>MA–03 / 1044 / FACILITY USE ONLY</span></>}
           </div>
-          {step === "keycard" && <button type="button" className={styles.inspectButton} aria-pressed={cardBack} onClick={() => setCardBack((back) => !back)}>{cardBack ? "View card front" : "Turn card over"}</button>}
+          {step === "keycard" && <button type="button" {...hints.bind("flip")} className={styles.inspectButton} aria-pressed={cardBack} onClick={() => setCardBack((back) => !back)}>{cardBack ? "View card front" : "Turn card over"}</button>}
           {step === "collected" && <p className={styles.inventory} role="status">✓ Added to inventory: Maintenance Access — Clearance Level 03</p>}
         </section>}
         <div className={styles.receiver}><span>ELIAS / RECEIVER</span><p>“{copy.warning}”</p></div>
         <p className={styles.sound} role="status">{copy.sound}</p>
         <div className={styles.choices}>
-          {step === "threshold" && <button onClick={() => act("advance")}>Walk to the junction</button>}
+          {step === "threshold" && <button {...hints.bind("advance")} onClick={() => act("advance")}>Walk to the junction</button>}
           {step === "junction" && <>
-            <button disabled={hasBrace} onClick={() => act("take-brace")}>{hasBrace ? "Steel brace carried" : "Take the steel brace"}</button>
-            <button onClick={() => act("advance")}>Move past the column</button>
+            <button disabled={hasBrace} {...hints.bind("brace")} onClick={() => act("take-brace")}>{hasBrace ? "Steel brace carried" : "Take the steel brace"}</button>
+            <button {...hints.bind("advance")} onClick={() => act("advance")}>Move past the column</button>
           </>}
           {step === "encounter" && <>
-            <button onClick={() => act("fight")}>Stand your ground — {hasBrace ? "brace the fire door" : "hold the door bare-handed"}</button>
-            <button onClick={() => act("flee")}>Flee around the column</button>
+            <button {...hints.bind("fight")} onClick={() => act("fight")}>Stand your ground — {hasBrace ? "brace the fire door" : "hold the door bare-handed"}</button>
+            <button {...hints.bind("flee")} onClick={() => act("flee")}>Flee around the column</button>
           </>}
           {step === "fleeing" && <>
-            <button onClick={() => act("hide")}>Hide in the dark alcove</button>
-            <button onClick={() => act("exit")}>Try the illuminated exit</button>
+            <button {...hints.bind("hide")} onClick={() => act("hide")}>Hide in the dark alcove</button>
+            <button {...hints.bind("exit")} onClick={() => act("exit")}>Try the illuminated exit</button>
           </>}
           {step === "failed" && <button onClick={() => act("retry")}>Retry from the junction</button>}
-          {step === "safe" && <button onClick={() => act("inspect")}>Search the maintenance tray</button>}
-          {step === "keycard" && <button onClick={() => act("collect")}>Collect maintenance keycard</button>}
-          {step === "collected" && <button onClick={() => { if (!completed.current) { completed.current = true; onComplete(); } }}>Continue with the keycard</button>}
+          {step === "safe" && <button {...hints.bind("inspect")} onClick={() => act("inspect")}>Search the maintenance tray</button>}
+          {step === "keycard" && <button {...hints.bind("collect")} onClick={() => act("collect")}>Collect maintenance keycard</button>}
+          {step === "collected" && <button {...hints.bind("proceed")} onClick={() => { if (!completed.current) { completed.current = true; onComplete(); } }}>Continue with the keycard</button>}
         </div>
-        <p className={styles.hint}>Choose at your own pace · Tab to select · Enter or Space to act</p>
+        {hints.caption}
       </div>
     </section>
   );

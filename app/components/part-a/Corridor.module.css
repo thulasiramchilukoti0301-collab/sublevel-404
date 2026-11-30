@@ -89,3 +89,6 @@
   .inspection { margin: 10px 0; padding: 12px; }
   .hint { display: none; }
 }
+
+.trayHotspot { position: absolute; right: 10%; bottom: 12%; width: 36%; height: 25%; transform: perspective(500px) rotateX(30deg) rotateZ(-8deg); background: transparent; border: 0; cursor: pointer; }
+@media (max-width: 600px) { .trayHotspot { width: 47%; } }

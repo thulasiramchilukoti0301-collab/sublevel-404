@@ -1,29 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AudioSession, PartAAudio } from "../part-a/audio";
 import PartA from "../part-a/PartA";
+import Intro from "../part-a/Intro";
 import PartB from "../part-b/PartB";
 import type { ExperienceShellProps, ExperienceScene } from "./types";
 import styles from "./ExperienceShell.module.css";
 
 export default function ExperienceShell({ initialScene }: ExperienceShellProps) {
-  const [scene, setScene] = useState<ExperienceScene | "home" | "complete">(initialScene ?? "home");
+  const [scene, setScene] = useState<ExperienceScene | "home" | "prologue" | "complete">(initialScene === "part-a" ? "prologue" : initialScene ?? "home");
   const [muted, setMuted] = useState(true);
 
-  function start() {
-    setScene("part-a");
-    setMuted(true);
+  const [audio] = useState(() => new PartAAudio());
+
+  useEffect(() => {
+    const leave = () => audio.reset();
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); };
+  }, [audio]);
+
+  function start(withSound: boolean) {
+    audio.reset();
+    if (withSound) audio.enable();
+    setScene("prologue");
+    setMuted(!withSound);
+  }
+
+  function toggleSound() {
+    if (scene === "part-a" || scene === "prologue") {
+      if (muted) audio.enable();
+      else audio.mute();
+    }
+    setMuted(!muted);
   }
 
   return (
-    <main className={styles.shell}>
+    <main className={styles.shell} data-scene={scene}>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/" aria-label="SUBLEVEL 404 home">SUBLEVEL <span>404</span></Link>
+        <Link className={styles.brand} href="/" onNavigate={() => audio.reset()} aria-label="SUBLEVEL 404 home">SUBLEVEL <span>404</span></Link>
         <div className={styles.controls}>
-          <Link className={styles.control} href="/">Return home</Link>
+          <Link className={styles.control} href="/" onNavigate={() => audio.reset()}>Return home</Link>
           {scene !== "home" && scene !== "complete" && (
-            <button className={styles.control} type="button" onClick={() => setMuted((value) => !value)} aria-pressed={muted}>
+            <button className={styles.control} type="button" onClick={toggleSound} aria-pressed={muted}>
               {muted ? "Sound off" : "Sound on"}
             </button>
           )}
@@ -32,22 +52,31 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
 
       <div className={styles.content}>
         {scene === "home" && (
-          <section className={styles.intro} aria-labelledby="home-title">
-            <p className={styles.eyebrow}><span className={styles.signal} /> TRANSMISSION RECEIVED · 02:14 AM</p>
-            <h1 id="home-title">404 — Page not found</h1>
-            <p className={styles.description}>We couldn’t find the page at this address. The link may be outdated or the address may be incorrect. Return home, or investigate the unexplained signal from the lower levels.</p>
-            <button className={styles.startButton} type="button" onClick={start}>Investigate the signal <span aria-hidden="true">→</span></button>
-            <p className={styles.meta}>FIELD LOG 004 · FACILITY STATUS UNKNOWN</p>
+          <section className={styles.landing} aria-labelledby="home-title">
+            <div className={styles.landingBackdrop} aria-hidden="true" />
+            <div className={styles.landingContent}>
+              <p className={styles.eyebrow}>UNREGISTERED ROUTE / 02:14 AM</p>
+              <p className={styles.errorNumber} aria-hidden="true">404</p>
+              <h1 id="home-title">Page not found</h1>
+              <p className={styles.explanation}>The page may have moved or no longer exists. You can return home at any time.</p>
+              <div className={styles.rule} />
+              <h2>SUBLEVEL</h2>
+              <p className={styles.tagline}>The page is missing. A signal remains.</p>
+              <button className={styles.startButton} type="button" onClick={() => start(true)}>Investigate the signal <span aria-hidden="true">→</span></button>
+              <button className={styles.silentButton} type="button" onClick={() => start(false)}>Start silently</button>
+              <Link className={styles.landingHome} href="/" onNavigate={() => audio.reset()}>Return to homepage</Link>
+            </div>
           </section>
         )}
-        {scene === "part-a" && <PartA muted={muted} onComplete={() => setScene("part-b")} />}
+        {scene === "prologue" && <Intro audio={audio} onEnter={() => setScene("part-a")} />}
+        {scene === "part-a" && <AudioSession.Provider value={audio}><PartA muted={muted} onComplete={() => { audio.reset(); setScene("part-b"); }} /></AudioSession.Provider>}
         {scene === "part-b" && <PartB muted={muted} onComplete={() => setScene("complete")} />}
         {scene === "complete" && (
           <section className={styles.completion} aria-labelledby="complete-title">
             <p className={styles.eyebrow}>END OF PREVIEW</p>
             <h1 id="complete-title">Signal logged.</h1>
             <p className={styles.description}>This placeholder run is complete. You can start again from the beginning.</p>
-            <button className={styles.startButton} type="button" onClick={start}>Replay from the beginning <span aria-hidden="true">↻</span></button>
+            <button className={styles.startButton} type="button" onClick={() => start(!muted)}>Replay from the beginning <span aria-hidden="true">↻</span></button>
           </section>
         )}
       </div>

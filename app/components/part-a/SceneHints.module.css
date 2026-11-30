@@ -1,0 +1,4 @@
+.hints { color: #d7c6a0; font: 12px/1.45 var(--font-mono); }
+.hints:not(:empty) { margin-block: 3px; }
+.touch { display: none; }
+@media (hover: none), (pointer: coarse) { .touch { display: inline; } }
