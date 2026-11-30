@@ -207,7 +207,7 @@ export class PartAAudio {
     const context = this.ctx;
     if (!context) return undefined;
     try {
-      const response = await fetch(musicPaths[track], { signal: this.abort.signal });
+      const response = await fetch(musicPaths[track], { signal: AbortSignal.any([this.abort.signal, AbortSignal.timeout(3000)]) });
       if (!response.ok) throw new Error("Use procedural score");
       const buffer = await context.decodeAudioData(await response.arrayBuffer());
       this.musicBuffers.set(track, buffer);
@@ -267,7 +267,7 @@ export class PartAAudio {
     source.loop = true;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(.0001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(track === "theme" ? .2 : .23, ctx.currentTime + 1.2);
+    gain.gain.linearRampToValueAtTime(this.voiceResolve ? .07 : track === "theme" ? .2 : .23, ctx.currentTime + 1.2);
     source.connect(gain).connect(this.musicBus);
     source.start();
     const oldSource = this.musicSource;
@@ -315,7 +315,10 @@ export class PartAAudio {
       source.connect(highpass).connect(lowpass).connect(voiceGain).connect(this.master);
       this.bed.gain.cancelScheduledValues(ctx.currentTime);
       this.bed.gain.setTargetAtTime(.24, ctx.currentTime, .06);
-      if (this.musicGain) this.musicGain.gain.setTargetAtTime(.07, ctx.currentTime, .08);
+      if (this.musicGain) {
+        this.musicGain.gain.cancelScheduledValues(ctx.currentTime);
+        this.musicGain.gain.setTargetAtTime(.07, ctx.currentTime, .08);
+      }
       if (options.radio) this.effect(0, .14, .07, 0, 4200);
       this.voice = source;
       return await new Promise<boolean>(resolve => {
