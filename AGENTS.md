@@ -23,4 +23,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## File ownership and shared-file freeze
 
-After foundation setup, shared files (`app/components/shared/**`, `app/layout.tsx`, `app/globals.css`, and this file) are frozen. Coordinate shared contract or architecture changes with the owners. Part owners should make changes only within their assigned component directory; homepage changes belong to Thulasi.
+On `integration/final`, integrated development may update Part A, Part B, shared components, styles, audio logic, and relevant local assets for final integration fixes. Preserve the homepage, gameplay, story, and genuine HTTP 404 behavior. The independent part ownership and shared-file freeze apply to the feature branches.

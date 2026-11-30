@@ -62,3 +62,4 @@
   .rule { margin-block: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .landingBackdrop { animation: none; } }
+.brand span,.intro h1 span,.landing .eyebrow,.eyebrow{color:var(--blood-bright)}.control{background:var(--charcoal);color:var(--bone);border-color:#64504c}.control:hover,.control:focus-visible{border-color:var(--blood-bright);color:var(--bone)}.startButton,.landing .startButton{background:var(--blood-dark);border-color:var(--blood);color:var(--bone)}.startButton:hover,.startButton:focus-visible,.landing .startButton:hover{background:var(--blood);border-color:var(--blood-bright);color:var(--bone)}.landing{border-color:#55413e}.landing h1,.landing h2,.errorNumber{color:var(--bone)}.landing .explanation,.tagline,.silentButton{color:var(--bone-muted)}.landing .rule{background:var(--blood)}.footer{color:var(--bone-muted)}

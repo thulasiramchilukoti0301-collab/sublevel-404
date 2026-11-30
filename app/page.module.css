@@ -14,3 +14,4 @@
 .details p:last-child { max-width: 30rem; color: var(--text-muted); line-height: 1.7; }
 .footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--text-muted); font-size: 0.6rem; }
 @media (max-width: 600px) { .details { grid-template-columns: 1fr; gap: 2rem; } }
+.page{background:radial-gradient(ellipse at top right,#2b1719 0,transparent 60%),var(--background)}.brand,.eyebrow{color:var(--blood-bright)}.hero h1,.details h2{color:var(--bone)}.archive{background:var(--blood-dark);color:var(--bone);border:1px solid var(--blood)}.archive:hover,.archive:focus-visible{background:var(--blood);color:var(--bone)}.status{color:var(--bone-muted)}

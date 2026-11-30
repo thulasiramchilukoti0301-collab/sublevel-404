@@ -118,3 +118,4 @@ main:has(.stage) > footer { padding-top: 6px; }
 
 .stage [data-hotspot]:focus-visible { outline: 3px solid var(--crt); outline-offset: 3px; }
 .receiver[aria-disabled="true"] { cursor: default; opacity: .55; }
+.scene{color:var(--bone)}.topline,.caption{color:var(--bone-muted)}.chapter{color:var(--blood-bright)}.caption p[role="status"]{color:var(--bone)}.hint{color:var(--bone-muted)}.proceed{background:var(--blood-dark);border-color:var(--blood);color:var(--bone)}.proceed:hover:not(:disabled),.proceed:focus-visible{background:var(--blood);border-color:var(--blood-bright)}.scene button:focus-visible{outline-color:var(--blood-bright)}.digits,.direction{color:var(--blood-bright);text-shadow:0 0 10px #8b1a1a88}

@@ -30,11 +30,10 @@ function useEliasTransmission(active: boolean, finished: boolean, clip: EliasCli
     setActiveClip(clip);
     const fallback = window.setTimeout(() => {
       if (!current) return;
-      audio?.stopSpeech();
       setActiveClip(null);
       setFinished(true);
       onFinish?.();
-    }, duration);
+    }, muted ? duration : duration + 60_000);
     if (!muted) {
       void audio?.speak(clip, options).then(() => {
         if (!current) return;
@@ -325,7 +324,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
     if (next === 1044 && !secondSignal && !thirdSignal && !archiveSignal) setLocked(true);
   }
   function advanceTransmission() {
-    if (activeClip) { finishTransmission(activeClip); return; }
+    if (activeClip) return;
     if (revelationPhase >= 0) return;
     if (recoveryComplete) { if (farewellLine < farewellDialogue.length - 1) setFarewellLine(farewellLine + 1); else setFarewellFinished(true); return; }
     if (archiveSignal && !archiveFinished) { if (archiveLine < archiveDialogue.length - 1) setArchiveLine(archiveLine + 1); else setArchiveFinished(true); return; }
@@ -487,19 +486,14 @@ export default function PartB({ muted, onComplete }: PartProps) {
     {inspection && inside && <div className={styles.inspectionOverlay} role="dialog" aria-modal="true" aria-label={inspection === "map" ? "Building schematic" : inspection === "photo" ? "Employee photograph" : "Maintenance notice"}>
       <div className={styles.inspectionPaper}>
         <button type="button" className={styles.closeInspection} onClick={() => setInspection(null)} aria-label="Close inspection">×</button>
-        {inspection === "photo" ? <><div className={styles.photoFigures} aria-hidden="true"><i /><i /><i /><i /></div><p>“Maintenance Division — Personnel Archive”</p></> : inspection === "notice" ? <><small>FACILITIES / INTERNAL NOTICE · 04</small><p>“Following the directory system failure, the archive terminal has been disconnected from the main electrical supply. Emergency power restoration requires authorized maintenance access.”</p></> : <>
-          <small>RESTRICTED INTERNAL DOCUMENT · FACILITIES / REV. 03</small><h2>SUBLEVEL 404<br />MAINTENANCE SCHEMATIC</h2>
+        {inspection === "photo" ? <><div className={styles.photoFigures} role="img" aria-label="Aged maintenance division group photograph" /><p>“Maintenance Division — Personnel Archive”</p></> : inspection === "notice" ? <><small>FACILITIES / INTERNAL NOTICE · 04</small><p>“Following the directory system failure, the archive terminal has been disconnected from the main electrical supply. Emergency power restoration requires authorized maintenance access.”</p></> : <>
           <div className={styles.schematic} aria-label="Connected floor plan">
-            <div className={styles.mapCorridor} data-restored={directoryRestored} aria-hidden="true" />
-            <div className={styles.mapPowerLine} data-powered={archivePower} aria-hidden="true"><span>CIRCUIT C / {archivePower ? "ACTIVE" : "DISCONNECTED"}</span></div>
-            <button type="button" className={`${styles.mapRoom} ${styles.mapElevator}`} disabled={!returnRouteUnlocked || !farewellFinished || location !== "archive-room"} onClick={() => selectDestination("elevator")}>SERVICE<br />ELEVATOR<span>{returnRouteUnlocked ? "OPERATIONAL" : "ROUTE OFFLINE"}</span>{location === "return-door" && <em>YOU ARE HERE</em>}</button>
-            <div className={`${styles.mapRoom} ${styles.mapService}`}>SERVICE<br />CORRIDOR{(location === "corridor" || location === "return-corridor") && <em>YOU ARE HERE</em>}</div>
-            <button type="button" className={`${styles.mapRoom} ${styles.mapRecords}`} onClick={() => selectDestination("records")}>MAINTENANCE<br />RECORDS{location === "records" && <em>YOU ARE HERE</em>}</button>
-            <button type="button" className={`${styles.mapRoom} ${styles.mapAux}`} onClick={() => selectDestination("aux")} aria-disabled={!mapOwned || !secondFinished || location !== "records"}>AUXILIARY POWER<br />CONTROL{(location === "aux-door" || location === "aux-room") && <em>YOU ARE HERE</em>}</button>
-            <button type="button" className={`${styles.mapRoom} ${styles.mapArchive}`} onClick={() => selectDestination("archive")}>ARCHIVE<br />TERMINAL<span>{recoveryComplete ? "RECOVERY COMPLETE" : archivePower ? "POWER RESTORED" : "POWER OFFLINE"}</span>{location === "archive-room" && <em>YOU ARE HERE</em>}</button>
+            <div className={`${styles.mapRoom} ${styles.mapService}`} data-current={location === "corridor" || location === "return-corridor"} aria-label="Service corridor" />
+            <button type="button" className={`${styles.mapRoom} ${styles.mapElevator}`} disabled={!returnRouteUnlocked || !farewellFinished || location !== "archive-room"} onClick={() => selectDestination("elevator")} aria-label={`Service elevator: ${returnRouteUnlocked ? "operational" : "route offline"}`} title="Service elevator" data-current={location === "return-door"} />
+            <button type="button" className={`${styles.mapRoom} ${styles.mapRecords}`} onClick={() => selectDestination("records")} aria-label="Maintenance records" title="Maintenance records" data-current={location === "records"} />
+            <button type="button" className={`${styles.mapRoom} ${styles.mapAux}`} onClick={() => selectDestination("aux")} aria-label="Auxiliary power control" title="Auxiliary power control" aria-disabled={!mapOwned || !secondFinished || location !== "records"} data-current={location === "aux-door" || location === "aux-room"} />
+            <button type="button" className={`${styles.mapRoom} ${styles.mapArchive}`} onClick={() => selectDestination("archive")} aria-label={`Archive terminal: ${archivePower ? "power restored" : "power offline"}`} title="Archive terminal" data-current={location === "archive-room"} />
           </div>
-          <p className={styles.annotation}>“Main supply disconnected. Restore through auxiliary control.” {archivePower && <strong>— CIRCUIT C RESTORED</strong>} {directoryRestored && <strong>— NAVIGATION ROUTES RESTORED</strong>}</p>
-          <div className={styles.mapLegend}><strong>EMERGENCY POWER DISTRIBUTION</strong><span>CIRCUIT A — SERVICE LIGHTING</span><span>CIRCUIT B — ELEVATOR SYSTEMS</span><span>CIRCUIT C — ARCHIVE TERMINAL</span></div>
           {archiveWarning && <p className={styles.archiveWarning} role="status"><strong>ARCHIVE ACCESS UNAVAILABLE</strong><br />{archivePower ? "Receiver transmission in progress." : "Emergency power required."}</p>}
           {!mapOwned && <button type="button" className={styles.collectMap} onClick={collectMap}>Collect schematic</button>}
         </>}
