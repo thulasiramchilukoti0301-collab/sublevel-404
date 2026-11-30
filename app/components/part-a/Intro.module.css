@@ -13,6 +13,9 @@
 .intro[data-frame='1'] .panel { border-color: #c9665b; animation: interruption .42s 1; }
 .intro[data-frame='1'] .label { color: #ed8e7f; }
 .intro[data-frame='2'] .backdrop { filter: brightness(.7); }
+.advance { position:absolute; inset:0; z-index:2; border:0; background:transparent; cursor:pointer; }
+.advance:focus-visible { outline:2px solid #d9e7c6; outline-offset:-5px; }
+.skip { z-index:3; }
 @keyframes drift { to { transform: scale(1.04) translate(-1%, .5%); } }
 @keyframes interruption { 40% { opacity: .35; } 75% { opacity: .9; } }
 @media (max-width: 600px) { .intro { height: min(72svh, 680px); min-height: 360px; } .panel { width: 92%; padding: 22px; } .panel h1 { letter-spacing: .06em; } }

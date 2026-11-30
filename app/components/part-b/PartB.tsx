@@ -134,6 +134,18 @@ export default function PartB({ muted, onComplete }: PartProps) {
   const [endingBeat, setEndingBeat] = useState(0);
   const [endingSkipped, setEndingSkipped] = useState(false);
   const depth = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const world = depth.current?.parentElement;
+    if (!world) return;
+    const target = world.querySelector(`.${panelOpen ? styles.controlRoom : styles.archiveRoom} .${styles.sceneArtwork}`);
+    if (!target || (!panelOpen && !terminalOpen)) return;
+    const tween = gsap.fromTo(target, { scale: 1 }, {
+      scale: 1.08, transformOrigin: panelOpen ? "55% 52%" : "23% 52%",
+      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : .3,
+      ease: "power2.out",
+    });
+    return () => { tween.revert(); };
+  }, [panelOpen, terminalOpen]);
   const passage = useRef<HTMLDivElement>(null);
   const revealedCreature = useRef<HTMLImageElement>(null);
   const audio = usePartAAudio();

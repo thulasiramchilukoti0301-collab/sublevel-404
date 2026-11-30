@@ -17,13 +17,16 @@ export default function Intro({ audio, onEnter }: IntroProps) {
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
-    audio.setScene("prologue");
-    const first = window.setTimeout(() => { setFrame(1); audio.setScene("failure"); }, 4000);
-    const second = window.setTimeout(() => { setFrame(2); audio.setScene("prologue-signal"); audio.static(.12); }, 8000);
-    const final = window.setTimeout(() => { setFrame(3); audio.static(0); audio.setScene("prologue-title"); }, 12000);
-    timers.current = [first, second, final];
+    audio.setScene(["prologue", "failure", "prologue-signal", "prologue-title"][frame]);
+    audio.static(frame === 2 ? .12 : 0);
+    timers.current = frame < 3 ? [window.setTimeout(() => setFrame(value => Math.min(3, value + 1)), 4000)] : [];
     return () => { timers.current.forEach(window.clearTimeout); audio.static(0); };
-  }, [audio]);
+  }, [audio, frame]);
+
+  function advance() {
+    timers.current.forEach(window.clearTimeout);
+    setFrame(value => Math.min(3, value + 1));
+  }
 
   function skip() {
     timers.current.forEach(window.clearTimeout);
@@ -36,6 +39,7 @@ export default function Intro({ audio, onEnter }: IntroProps) {
     <section className={styles.intro} data-frame={frame} aria-label="Facility recording prologue">
       <div className={styles.backdrop} aria-hidden="true" />
       <div className={styles.texture} aria-hidden="true" />
+      {frame < 3 && <button className={styles.advance} type="button" onClick={advance} aria-label="Continue to next recording frame" />}
       <div className={styles.panel} aria-live="polite">
         {frame < 3 ? (
           <>

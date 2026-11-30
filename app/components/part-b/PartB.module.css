@@ -105,8 +105,8 @@
 .photoWall{left:16%;top:49%;width:11%;height:14%;z-index:1;font-size:9px;transform:rotate(-5deg)}
 .noticeWall{right:auto;left:29%;top:49%;width:12%;height:15%;z-index:1;font-size:9px}
 .photoSpot{left:12%;top:66%;bottom:auto}.noticeSpot{left:29%;right:auto;top:68%;bottom:auto}.mapSpot{left:48%;top:65%;bottom:auto}
-.panelHotspot{left:35%;top:56%;width:30%;max-width:none;min-height:54px}
-.terminalHotspot{left:10%;top:57%;width:25%;max-width:none}
+.panelHotspot{left:39%;top:48%;width:29%;max-width:none;min-height:54px}
+.terminalHotspot{left:10%;top:48%;width:25%;max-width:none}
 .discovered{left:4%;top:10%;transform:none;width:auto;max-width:65%;background:linear-gradient(90deg,#08110de8,#08110d22);border:0;padding:12px 18px}
 .discovered strong{display:none}.discovered span{font-family:Georgia,serif;font-size:clamp(20px,2.5vw,32px);letter-spacing:.02em}.discovered small{font-size:11px;color:#d1d9c5}
 .reader,.doorPlate,.returnLiftOpening>div{background-image:linear-gradient(110deg,#10171299,#6e796244),url('/assets/part-a/metal-texture.png');background-size:cover}
