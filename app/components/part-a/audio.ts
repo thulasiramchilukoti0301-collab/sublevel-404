@@ -207,7 +207,7 @@ export class PartAAudio {
     const context = this.ctx;
     if (!context) return undefined;
     try {
-      const response = await fetch(musicPaths[track], { signal: this.abort.signal });
+      const response = await fetch(musicPaths[track], { signal: AbortSignal.any([this.abort.signal, AbortSignal.timeout(3000)]) });
       if (!response.ok) throw new Error("Use procedural score");
       const buffer = await context.decodeAudioData(await response.arrayBuffer());
       this.musicBuffers.set(track, buffer);

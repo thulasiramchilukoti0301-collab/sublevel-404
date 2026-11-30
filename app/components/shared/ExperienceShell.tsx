@@ -70,7 +70,7 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
         )}
         {scene === "prologue" && <Intro audio={audio} onEnter={() => setScene("part-a")} />}
         {scene === "part-a" && <AudioSession.Provider value={audio}><PartA muted={muted} onComplete={() => { audio.setScene("part-b"); setScene("part-b"); }} /></AudioSession.Provider>}
-        {scene === "part-b" && <AudioSession.Provider value={audio}><PartB muted={muted} onComplete={() => { audio.reset(); setScene("complete"); }} /></AudioSession.Provider>}
+        {scene === "part-b" && <AudioSession.Provider value={audio}><PartB muted={muted} onComplete={() => start(!muted)} /></AudioSession.Provider>}
         {scene === "complete" && (
           <section className={styles.completion} aria-labelledby="complete-title">
             <p className={styles.eyebrow}>END OF PREVIEW</p>
