@@ -29,7 +29,7 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
   }
 
   function toggleSound() {
-    if (scene === "part-a" || scene === "prologue") {
+    if (scene === "part-a" || scene === "part-b" || scene === "prologue") {
       if (muted) audio.enable();
       else audio.mute();
     }
@@ -69,8 +69,8 @@ export default function ExperienceShell({ initialScene }: ExperienceShellProps) 
           </section>
         )}
         {scene === "prologue" && <Intro audio={audio} onEnter={() => setScene("part-a")} />}
-        {scene === "part-a" && <AudioSession.Provider value={audio}><PartA muted={muted} onComplete={() => { audio.reset(); setScene("part-b"); }} /></AudioSession.Provider>}
-        {scene === "part-b" && <PartB muted={muted} onComplete={() => setScene("complete")} />}
+        {scene === "part-a" && <AudioSession.Provider value={audio}><PartA muted={muted} onComplete={() => { audio.setScene("part-b"); setScene("part-b"); }} /></AudioSession.Provider>}
+        {scene === "part-b" && <AudioSession.Provider value={audio}><PartB muted={muted} onComplete={() => { audio.reset(); setScene("complete"); }} /></AudioSession.Provider>}
         {scene === "complete" && (
           <section className={styles.completion} aria-labelledby="complete-title">
             <p className={styles.eyebrow}>END OF PREVIEW</p>

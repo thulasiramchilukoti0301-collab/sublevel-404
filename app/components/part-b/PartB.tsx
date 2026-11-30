@@ -1,30 +1,52 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { gsap } from "gsap";
 import Link from "next/link";
+import Image from "next/image";
 import type { PartProps } from "../shared/types";
+import { lines, usePartAAudio, type EliasClip, type SpeechOptions } from "../part-a/audio";
 import elevatorStyles from "../part-a/PartA.module.css";
+import receiverStyles from "../part-a/Receiver.module.css";
 import styles from "./PartB.module.css";
 
-const dialogue = ["You found the card? Good.", "Listen carefully. There's a maintenance records room beyond the service corridor.", "I used to work there.", "You'll find something that can help us."];
-const mapDialogue = ["You found the schematic. Good.", "The archive terminal... that's our way out.", "But it hasn't had power in years.", "Look at the map. There should be an auxiliary control room connected to the archive.", "If we can restore its power, we might finally have a way out of here."];
-const controlDialogue = ["You're in the auxiliary control room.", "That panel controls what's left of the emergency power supply.", "Don't activate everything. The system won't hold.", "Check the schematic. Find the circuit connected to the archive.", "That's the only one we need."];
-const restoredDialogue = ["That's it...", "I can feel it.", "The archive is awake again.", "Go there. Everything we need should still be inside."];
-const personnelDialogue = ["You found my record.", "I didn't think any of those files would still exist."];
-const archiveDialogue = ["I remember the alarms.", "Everyone was trying to get out.", "I thought I could repair the directory before the system collapsed.", "I told them I'd follow.", "But I never did.", "I don't know how long I've been here."];
-const revelationDialogue: Record<number, string> = {
-  3: "Please...", 4: "Don't be afraid.", 5: "I know what I look like.",
-  9: "When the system collapsed, I was still connected to the directory.",
-  10: "Everything around me disappeared.", 11: "But somehow... I remained.",
-  12: "I tried to find a way out.", 13: "Every time someone came here, I tried to reach them.",
-  14: "But they only saw what the system had turned me into.",
-  15: "I wasn't trying to hurt you.", 16: "I was trying to show you the way.",
-  17: "The directory isn't the only thing that's broken.", 18: "My record is still here.",
-  19: "Unresolved. Incomplete.", 20: "Maybe that's why I can't leave.",
-  22: "Maybe you can finish what I started.",
-};
+const dialogue = [lines.records];
+const mapDialogue = [lines.map];
+const controlDialogue = [lines.power];
+const restoredDialogue = [lines.restored];
+const archiveDialogue = [lines.incident];
+const revelationDialogue: Record<number, string> = { 3: lines.revelation };
 const recoveryMessages = ["RECOVERY AUTHORIZED", "ESTABLISHING SYSTEM CONNECTION...", "RECONSTRUCTING DIRECTORY INDEX...", "RESTORING MISSING ROUTES...", "RESOLVING PERSONNEL SIGNATURE...", "RECOVERING PERSONNEL RECORD: ELIAS..."];
-const farewellDialogue = ["All these years, I thought I was waiting for someone to find their way out.", "I think I was waiting for someone to find me.", "Thank you."];
+const farewellDialogue = [lines.farewell];
+const personnelDialogue = ["The personnel file contains no recoverable audio."];
+const radioSpeech: SpeechOptions = { radio: true };
+const clearRadioSpeech: SpeechOptions = { radio: true, clearOverTime: true };
+const clearSpeech: SpeechOptions = { radio: false };
+
+function useEliasTransmission(active: boolean, finished: boolean, clip: EliasClip, duration: number, muted: boolean, audio: ReturnType<typeof usePartAAudio>, setLine: Dispatch<SetStateAction<number>>, setActiveClip: Dispatch<SetStateAction<EliasClip | null>>, setFinished: Dispatch<SetStateAction<boolean>>, options: SpeechOptions = radioSpeech, onFinish?: () => void) {
+  useEffect(() => {
+    if (!active || finished) return;
+    let current = true;
+    setLine(0);
+    setActiveClip(clip);
+    const fallback = window.setTimeout(() => {
+      if (!current) return;
+      audio?.stopSpeech();
+      setActiveClip(null);
+      setFinished(true);
+      onFinish?.();
+    }, duration);
+    if (!muted) {
+      void audio?.speak(clip, options).then(() => {
+        if (!current) return;
+        window.clearTimeout(fallback);
+        setActiveClip(null);
+        setFinished(true);
+        onFinish?.();
+      });
+    }
+    return () => { current = false; window.clearTimeout(fallback); };
+  }, [active, finished, clip, duration, muted, audio, setLine, setActiveClip, setFinished, options, onFinish]);
+}
 const incidentEntries = [
   ["ENTRY 01 — SYSTEM FAILURE", "The central navigation directory suffered a catastrophic corruption event. Multiple access routes became disconnected from the main system."],
   ["ENTRY 02 — EVACUATION", "Emergency evacuation was initiated. All personnel were instructed to leave the affected sublevel."],
@@ -43,6 +65,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
   const [locked, setLocked] = useState(false);
   const [line, setLine] = useState(-1);
   const [finished, setFinished] = useState(false);
+  const [activeClip, setActiveClip] = useState<EliasClip | null>(null);
   const [atDoor, setAtDoor] = useState(false);
   const [hint, setHint] = useState(false);
   const [accessStep, setAccessStep] = useState(-1);
@@ -82,6 +105,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
   const [archiveFinished, setArchiveFinished] = useState(false);
   const [suspenseStep, setSuspenseStep] = useState(-1);
   const [revelationPhase, setRevelationPhase] = useState(-1);
+  const [revelationFinished, setRevelationFinished] = useState(false);
   const [revelationSkipped, setRevelationSkipped] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [directorySelected, setDirectorySelected] = useState(false);
@@ -94,97 +118,98 @@ export default function PartB({ muted, onComplete }: PartProps) {
   const [returnRouteUnlocked, setReturnRouteUnlocked] = useState(false);
   const [farewellLine, setFarewellLine] = useState(-1);
   const [farewellFinished, setFarewellFinished] = useState(false);
+  const [finalClipFinished, setFinalClipFinished] = useState(false);
+  const [, setFinalLine] = useState(-1);
   const [elevatorCall, setElevatorCall] = useState<"idle" | "called" | "arrived" | "open">("idle");
   const [ascentStep, setAscentStep] = useState(-1);
   const [endingBeat, setEndingBeat] = useState(0);
   const [endingSkipped, setEndingSkipped] = useState(false);
   const depth = useRef<HTMLDivElement>(null);
   const passage = useRef<HTMLDivElement>(null);
-  const revealedCreature = useRef<SVGSVGElement>(null);
-  const audio = useRef<{ context: AudioContext; source: AudioBufferSourceNode; gain: GainNode } | null>(null);
+  const revealedCreature = useRef<HTMLImageElement>(null);
+  const audio = usePartAAudio();
   const completed = useRef(false);
+  useEliasTransmission(locked, finished, "records", 18_000, muted, audio, setLine, setActiveClip, setFinished);
+  useEliasTransmission(secondSignal && secondLocked, secondFinished, "map", 18_000, muted, audio, setSecondLine, setActiveClip, setSecondFinished);
+  useEliasTransmission(thirdSignal && thirdLocked, thirdFinished, "power", 18_000, muted, audio, setThirdLine, setActiveClip, setThirdFinished);
+  useEliasTransmission(archivePower && restoredLine >= 0, restoredFinished, "restored", 18_000, muted, audio, setRestoredLine, setActiveClip, setRestoredFinished);
+  useEliasTransmission(archiveSignal && archiveLocked, archiveFinished, "incident", 20_000, muted, audio, setArchiveLine, setActiveClip, setArchiveFinished);
+  const finishRevelation = useCallback(() => setRevelationPhase(22), []);
+  useEliasTransmission(revelationPhase >= 0 && revelationPhase < 22, revelationFinished, "revelation", 26_000, muted, audio, setFinalLine, setActiveClip, setRevelationFinished, clearRadioSpeech, finishRevelation);
+  useEliasTransmission(recoveryComplete && farewellLine >= 0, farewellFinished, "farewell", 18_000, muted, audio, setFarewellLine, setActiveClip, setFarewellFinished, clearSpeech);
+  useEliasTransmission(location === "elevator-inside" && ascentStep === 5, finalClipFinished, "final", 10_000, muted, audio, setFinalLine, setActiveClip, setFinalClipFinished, clearSpeech);
+  useEffect(() => { audio?.setScene(location); }, [audio, location]);
+  useEffect(() => { if (eliasReleased) void audio?.playMusic("resolution"); }, [audio, eliasReleased]);
   const tuningLocked = archiveSignal ? archiveLocked : thirdSignal ? thirdLocked : secondSignal ? secondLocked : locked;
   const strength = tuningLocked ? 100 : Math.round(Math.max(0, 1 - Math.abs(frequency - 1044) / 35) * 100);
   const recoveryRunning = recoveryStep >= 0 && !recoveryComplete;
+  const transcriptLines = recoveryComplete ? farewellDialogue : revelationPhase >= 0 ? Object.values(revelationDialogue) : archiveSignal && !archiveFinished ? archiveDialogue : archivePower && restoredLine >= 0 ? restoredDialogue : thirdSignal ? controlDialogue : secondSignal ? mapDialogue : dialogue;
+  const hasSkippableDialogue = activeClip !== null;
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const finishTransmission = useCallback((clip: EliasClip) => {
+    audio?.stopSpeech();
+    setActiveClip(null);
+    switch (clip) {
+      case "records": setFinished(true); break;
+      case "map": setSecondFinished(true); break;
+      case "power": setThirdFinished(true); break;
+      case "restored": setRestoredFinished(true); break;
+      case "incident": setArchiveFinished(true); break;
+      case "revelation": setRevelationFinished(true); setRevelationPhase(22); setShowTranscript(true); break;
+      case "farewell": setFarewellFinished(true); break;
+      case "final": setFinalClipFinished(true); break;
+      default: break;
+    }
+  }, [audio]);
 
   useEffect(() => {
     if (location !== "return-door" || elevatorCall !== "called") return;
-    const arrival = window.setTimeout(() => setElevatorCall("arrived"), reducedMotion() ? 250 : 1700);
+    const arrival = window.setTimeout(() => setElevatorCall("arrived"), reducedMotion() ? 100 : 450);
     return () => window.clearTimeout(arrival);
   }, [location, elevatorCall]);
   useEffect(() => {
     if (location !== "return-door" || elevatorCall !== "arrived") return;
-    const opening = window.setTimeout(() => setElevatorCall("open"), reducedMotion() ? 200 : 850);
+    const opening = window.setTimeout(() => setElevatorCall("open"), reducedMotion() ? 100 : 350);
     return () => window.clearTimeout(opening);
   }, [location, elevatorCall]);
   useEffect(() => {
     if (location !== "elevator-inside" || ascentStep < 0) return;
-    if (ascentStep >= 8) { const end = window.setTimeout(() => setLocation("ending"), reducedMotion() ? 400 : 1800); return () => window.clearTimeout(end); }
-    const durations = [1100, 950, 950, 1100, 1800, 2200, 1300, 2100];
+    if (ascentStep === 5 && !finalClipFinished) return;
+    if (ascentStep >= 8) { const end = window.setTimeout(() => setLocation("ending"), reducedMotion() ? 100 : 450); return () => window.clearTimeout(end); }
+    const durations = [450, 350, 350, 450, 700, 700, 450, 550];
     const next = window.setTimeout(() => setAscentStep(step => step + 1), reducedMotion() ? 250 : durations[ascentStep]);
     return () => window.clearTimeout(next);
-  }, [location, ascentStep]);
-  useEffect(() => {
-    if (location !== "elevator-inside" || ascentStep < 1 || ascentStep > 5 || muted) return;
-    let context: AudioContext | undefined; let oscillator: OscillatorNode | undefined;
-    try { context = new AudioContext(); oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.type = "sine"; oscillator.frequency.value = 68; gain.gain.value = 0.009; oscillator.connect(gain).connect(context.destination); oscillator.start(); void context.resume().catch(() => {}); } catch { /* Captions and motion carry the ascent. */ }
-    return () => { try { oscillator?.stop(); } catch { /* Audio may already have stopped. */ } void context?.close().catch(() => {}); };
-  }, [location, ascentStep, muted]);
+  }, [location, ascentStep, finalClipFinished]);
   useEffect(() => {
     if (location !== "ending" || endingBeat >= 4) return;
-    const next = window.setTimeout(() => setEndingBeat(beat => beat + 1), reducedMotion() ? 100 : 480);
+    const next = window.setTimeout(() => setEndingBeat(beat => beat + 1), reducedMotion() ? 50 : 220);
     return () => window.clearTimeout(next);
   }, [location, endingBeat]);
 
   useEffect(() => {
     if (!radioOpen || tuningLocked) return;
-    const timer = window.setTimeout(() => setHint(true), 10000);
+    const timer = window.setTimeout(() => setHint(true), 5000);
     return () => window.clearTimeout(timer);
   }, [radioOpen, tuningLocked]);
   useEffect(() => {
-    if (!locked || finished) return;
-    const timer = window.setTimeout(() => line < dialogue.length - 1 ? setLine(line + 1) : setFinished(true), line < 0 ? 900 : line === 1 ? 4400 : 3100);
-    return () => window.clearTimeout(timer);
-  }, [locked, line, finished]);
-  useEffect(() => {
-    if (!secondSignal || !secondLocked || secondFinished) return;
-    const timer = window.setTimeout(() => secondLine < mapDialogue.length - 1 ? setSecondLine(secondLine + 1) : setSecondFinished(true), secondLine < 0 ? 900 : secondLine === 3 ? 4700 : 3200);
-    return () => window.clearTimeout(timer);
-  }, [secondSignal, secondLocked, secondLine, secondFinished]);
-  useEffect(() => {
-    if (!thirdSignal || !thirdLocked || thirdFinished) return;
-    const timer = window.setTimeout(() => thirdLine < controlDialogue.length - 1 ? setThirdLine(thirdLine + 1) : setThirdFinished(true), thirdLine < 0 ? 900 : thirdLine === 1 ? 4300 : 3100);
-    return () => window.clearTimeout(timer);
-  }, [thirdSignal, thirdLocked, thirdLine, thirdFinished]);
-  useEffect(() => {
     if (restorationStep < 0 || restorationStep >= 3) return;
-    const timer = window.setTimeout(() => setRestorationStep(restorationStep + 1), restorationStep === 0 ? 1400 : 1700);
+    const timer = window.setTimeout(() => setRestorationStep(restorationStep + 1), 220);
     return () => window.clearTimeout(timer);
   }, [restorationStep]);
   useEffect(() => {
     if (restorationStep !== 3 || archivePower) return;
-    const timer = window.setTimeout(() => { setArchivePower(true); setRestoredLine(0); setPanelOpen(false); setRadioOpen(true); }, 1600);
+    const timer = window.setTimeout(() => { setArchivePower(true); setRestoredLine(0); setPanelOpen(false); setRadioOpen(true); }, 350);
     return () => window.clearTimeout(timer);
   }, [restorationStep, archivePower]);
   useEffect(() => {
-    if (!archivePower || restoredFinished || restoredLine < 0) return;
-    const timer = window.setTimeout(() => restoredLine < restoredDialogue.length - 1 ? setRestoredLine(restoredLine + 1) : setRestoredFinished(true), restoredLine === 1 ? 2400 : 3100);
-    return () => window.clearTimeout(timer);
-  }, [archivePower, restoredLine, restoredFinished]);
-  useEffect(() => {
     if (!terminalOpen || bootStep < 0 || bootStep >= 4) return;
-    const timer = window.setTimeout(() => setBootStep(bootStep + 1), 650);
+    const timer = window.setTimeout(() => setBootStep(bootStep + 1), 160);
     return () => window.clearTimeout(timer);
   }, [terminalOpen, bootStep]);
   useEffect(() => {
-    if (!personnelViewed || personnelReplyFinished || personnelLine < 0) return;
-    const timer = window.setTimeout(() => personnelLine < personnelDialogue.length - 1 ? setPersonnelLine(personnelLine + 1) : setPersonnelReplyFinished(true), personnelLine === 0 ? 2800 : 3600);
-    return () => window.clearTimeout(timer);
-  }, [personnelViewed, personnelLine, personnelReplyFinished]);
-  useEffect(() => {
     if (terminalView !== "incident" || incidentEntry < 0 || incidentEntry >= incidentEntries.length) return;
-    const timer = window.setTimeout(() => setIncidentEntry(incidentEntry + 1), 2400);
+    const timer = window.setTimeout(() => setIncidentEntry(incidentEntries.length), 0);
     return () => window.clearTimeout(timer);
   }, [terminalView, incidentEntry]);
   useEffect(() => {
@@ -195,80 +220,42 @@ export default function PartB({ muted, onComplete }: PartProps) {
   }, [incidentEntry]);
   useEffect(() => {
     if (!personnelViewed || !incidentViewed || !personnelReplyFinished || archiveSignal) return;
-    const timer = window.setTimeout(() => { setArchiveSignal(true); setArchiveLocked(false); setArchiveLine(-1); setFrequency(1007); setHint(false); setRadioOpen(true); }, 800);
+    const timer = window.setTimeout(() => { setArchiveSignal(true); setArchiveLocked(true); setArchiveLine(-1); setFrequency(1044); setHint(false); setRadioOpen(true); }, 150);
     return () => window.clearTimeout(timer);
   }, [personnelViewed, incidentViewed, personnelReplyFinished, archiveSignal]);
   useEffect(() => {
-    if (!archiveSignal || !archiveLocked || archiveFinished) return;
-    const timer = window.setTimeout(() => archiveLine < archiveDialogue.length - 1 ? setArchiveLine(archiveLine + 1) : setArchiveFinished(true), archiveLine < 0 ? 900 : archiveLine === 3 ? 4600 : 3200);
-    return () => window.clearTimeout(timer);
-  }, [archiveSignal, archiveLocked, archiveLine, archiveFinished]);
-  useEffect(() => {
     if (terminalView !== "recovery" || suspenseStep < 0 || suspenseStep >= 3) return;
-    const timer = window.setTimeout(() => setSuspenseStep(suspenseStep + 1), suspenseStep === 0 ? 1900 : 2600);
+    const timer = window.setTimeout(() => setSuspenseStep(suspenseStep + 1), 400);
     return () => window.clearTimeout(timer);
   }, [terminalView, suspenseStep]);
   useEffect(() => {
     if (suspenseStep !== 1) return;
-    const timer = window.setTimeout(() => setRadioOpen(true), 600);
-    if (!muted) {
-      try {
-        const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
-        oscillator.type = "sine"; oscillator.frequency.value = 55; gain.gain.value = 0.012;
-        oscillator.connect(gain).connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.3);
-        oscillator.onended = () => { void context.close().catch(() => {}); };
-        void context.resume().catch(() => {});
-      } catch { /* Visual and subtitle cues remain available. */ }
-    }
+    const timer = window.setTimeout(() => { setTerminalOpen(false); setRadioOpen(true); }, 150);
+    audio?.effect(55, .012, .3);
     return () => window.clearTimeout(timer);
-  }, [suspenseStep, muted]);
+  }, [suspenseStep, audio]);
   useEffect(() => {
     if (suspenseStep !== 3 || revelationPhase >= 0 || location !== "archive-room") return;
-    const timer = window.setTimeout(() => { setRevelationPhase(0); setTerminalOpen(false); setRadioOpen(true); }, 900);
+    const timer = window.setTimeout(() => { setRevelationPhase(0); setTerminalOpen(false); setRadioOpen(true); }, 200);
     return () => window.clearTimeout(timer);
   }, [suspenseStep, revelationPhase, location]);
   useEffect(() => {
-    if (revelationPhase < 0 || revelationPhase >= 22) return;
-    const duration = revelationPhase === 5 || revelationPhase === 8 || revelationPhase === 20 ? 3600 : revelationPhase < 3 || (revelationPhase >= 6 && revelationPhase <= 7) || revelationPhase === 21 ? 1500 : 2600;
+    if (revelationPhase < 0 || revelationPhase >= 21 || revelationFinished) return;
+    const duration = revelationPhase === 5 || revelationPhase === 8 || revelationPhase === 20 ? 1200 : 450;
     const timer = window.setTimeout(() => setRevelationPhase(revelationPhase + 1), duration);
     return () => window.clearTimeout(timer);
-  }, [revelationPhase]);
+  }, [revelationPhase, revelationFinished]);
   useEffect(() => {
     if (revelationPhase !== 2 || !revealedCreature.current || revelationSkipped) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const tween = gsap.fromTo(revealedCreature.current, { x: -25, scale: 0.7, opacity: 0.2 }, { x: 0, scale: 1, opacity: 1, duration: reduced ? 0 : 4, ease: "power1.out" });
     return () => { tween.kill(); };
   }, [revelationPhase, revelationSkipped]);
-  useEffect(() => {
-    if (muted || !radioOpen || revelationPhase < 0 || revelationPhase >= 9) return;
-    let context: AudioContext | undefined; let source: AudioBufferSourceNode | undefined;
-    try {
-      context = new AudioContext(); const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
-      const data = buffer.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
-      const gain = context.createGain(); gain.gain.value = Math.max(0.003, 0.017 - revelationPhase * 0.0015);
-      source.connect(gain).connect(context.destination); source.start(); void context.resume().catch(() => {});
-    } catch { /* Subtitles carry every line. */ }
-    return () => { source?.stop(); source?.disconnect(); void context?.close().catch(() => {}); };
-  }, [muted, radioOpen, revelationPhase]);
-  useEffect(() => {
-    if (muted || revelationPhase !== 1) return;
-    let context: AudioContext | undefined; let oscillator: OscillatorNode | undefined;
-    try {
-      context = new AudioContext(); oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = "triangle"; oscillator.frequency.setValueAtTime(155, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(48, context.currentTime + 0.4);
-      gain.gain.setValueAtTime(0.014, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.45);
-      oscillator.connect(gain).connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.5);
-      oscillator.onended = () => { void context?.close().catch(() => {}); };
-      void context.resume().catch(() => {});
-    } catch { /* The doorway and captions carry the cue silently. */ }
-    return () => { try { oscillator?.stop(); } catch { /* Already stopped. */ } void context?.close().catch(() => {}); };
-  }, [muted, revelationPhase]);
+  useEffect(() => { if (revelationPhase === 1) audio?.sweep(155, 48, .014, .45); }, [revelationPhase, audio]);
   useEffect(() => {
     if (recoveryStep < 0 || recoveryStep >= recoveryMessages.length - 1) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setRecoveryStep(recoveryStep + 1), reduced ? 180 : 1100);
+    const timer = window.setTimeout(() => setRecoveryStep(recoveryStep + 1), reduced ? 100 : 260);
     return () => window.clearTimeout(timer);
   }, [recoveryStep]);
   useEffect(() => {
@@ -279,76 +266,24 @@ export default function PartB({ muted, onComplete }: PartProps) {
   useEffect(() => {
     if (recoveryStep !== 5 || recoveryComplete) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => { setDirectoryRestored(true); setPersonnelRecovered(true); setEliasReleased(true); setRecoveryComplete(true); setReturnRouteUnlocked(true); setFarewellLine(0); setRadioOpen(true); }, reduced ? 180 : 1100);
+    const timer = window.setTimeout(() => { setDirectoryRestored(true); setPersonnelRecovered(true); setEliasReleased(true); setRecoveryComplete(true); setReturnRouteUnlocked(true); setFarewellLine(0); setRadioOpen(true); }, reduced ? 100 : 300);
     return () => window.clearTimeout(timer);
   }, [recoveryStep, recoveryComplete]);
-  useEffect(() => {
-    if (!recoveryComplete || farewellFinished || farewellLine < 0) return;
-    const timer = window.setTimeout(() => farewellLine < farewellDialogue.length - 1 ? setFarewellLine(farewellLine + 1) : setFarewellFinished(true), farewellLine === 0 ? 4200 : 3300);
-    return () => window.clearTimeout(timer);
-  }, [recoveryComplete, farewellLine, farewellFinished]);
-  useEffect(() => {
-    if (muted || !recoveryRunning) return;
-    let context: AudioContext | undefined; let oscillator: OscillatorNode | undefined;
-    try {
-      context = new AudioContext(); oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = "sine"; oscillator.frequency.value = 73; gain.gain.value = 0.007;
-      oscillator.connect(gain).connect(context.destination); oscillator.start(); void context.resume().catch(() => {});
-    } catch { /* Recovery status remains readable without sound. */ }
-    return () => { oscillator?.stop(); void context?.close().catch(() => {}); };
-  }, [muted, recoveryRunning]);
+  useEffect(() => { if (recoveryRunning) audio?.setScene("recovery"); }, [recoveryRunning, audio]);
   useEffect(() => {
     if (!circuitWarning) return;
-    const timer = window.setTimeout(() => { setActiveCircuit(null); setCircuitWarning(false); }, 2200);
+    const timer = window.setTimeout(() => { setActiveCircuit(null); setCircuitWarning(false); }, 900);
     return () => window.clearTimeout(timer);
   }, [circuitWarning]);
   useEffect(() => {
-    if (!archivePower || muted || location === "archive-room" || location === "elevator-inside" || location === "ending") return;
-    let context: AudioContext | undefined;
-    let oscillator: OscillatorNode | undefined;
-    try {
-      context = new AudioContext(); oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = "sine"; oscillator.frequency.value = 59; gain.gain.value = 0.006;
-      oscillator.connect(gain).connect(context.destination); oscillator.start();
-      void context.resume().catch(() => {});
-    } catch { /* The visual state remains authoritative. */ }
-    return () => { oscillator?.stop(); void context?.close().catch(() => {}); };
-  }, [archivePower, muted, location]);
-  useEffect(() => {
     if (accessStep < 0 || accessStep >= 4) return;
-    const timer = window.setTimeout(() => setAccessStep(accessStep + 1), accessStep === 0 ? 1100 : 850);
+    const timer = window.setTimeout(() => setAccessStep(accessStep + 1), accessStep === 0 ? 250 : 180);
     return () => window.clearTimeout(timer);
   }, [accessStep]);
   useEffect(() => {
-    if (accessStep !== 4 || muted) return;
-    let context: AudioContext | undefined;
-    try {
-      context = new AudioContext();
-      const oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = "sawtooth"; oscillator.frequency.value = 58; gain.gain.value = 0.025;
-      oscillator.connect(gain).connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.45);
-      oscillator.onended = () => { void context?.close().catch(() => {}); };
-    } catch { void context?.close().catch(() => {}); }
-    return () => { void context?.close().catch(() => {}); };
-  }, [accessStep, muted]);
-  useEffect(() => {
-    if (muted || !radioOpen || tuningLocked) return;
-    let context: AudioContext | undefined;
-    let source: AudioBufferSourceNode | undefined;
-    try {
-      context = new AudioContext();
-      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-      const samples = buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
-      const filter = context.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 1600;
-      const gain = context.createGain(); gain.gain.value = 0.035;
-      source.connect(filter).connect(gain).connect(context.destination); source.start();
-      audio.current = { context, source, gain }; void context.resume().catch(() => {});
-    } catch { /* Subtitles keep the scene usable without audio. */ }
-    return () => { source?.stop(); source?.disconnect(); audio.current = null; void context?.close().catch(() => {}); };
-  }, [muted, radioOpen, tuningLocked]);
-  useEffect(() => { const node = audio.current?.gain; if (node) node.gain.setTargetAtTime((1 - strength / 100) * 0.035, node.context.currentTime, 0.08); }, [strength]);
+    audio?.static(muted || !radioOpen || tuningLocked ? 0 : 1 - strength / 100);
+    return () => audio?.static(0);
+  }, [audio, muted, radioOpen, tuningLocked, strength]);
   useEffect(() => {
     if (!atDoor || !depth.current) return;
     const tween = gsap.to(depth.current, { scale: 1.7, y: "8%", duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2.1, ease: "power2.inOut" });
@@ -357,25 +292,42 @@ export default function PartB({ muted, onComplete }: PartProps) {
   useEffect(() => {
     if (location !== "corridor" && location !== "archive-corridor" && location !== "return-corridor") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const tween = passage.current ? gsap.fromTo(passage.current, { scale: 1, y: 0 }, { scale: 1.16, y: "3%", duration: reduced ? 0 : 3.6, ease: "sine.inOut" }) : null;
-    const reveal = location === "corridor" ? window.setTimeout(() => setCreatureVisible(true), reduced ? 100 : 900) : undefined;
-    const vanish = location === "corridor" ? window.setTimeout(() => setCreatureVisible(false), reduced ? 900 : 2700) : undefined;
-    const ready = window.setTimeout(() => setPassageReady(true), reduced ? 1200 : 3500);
+    const tween = passage.current ? gsap.fromTo(passage.current, { scale: 1, y: 0 }, { scale: 1.12, y: "2%", duration: reduced ? 0 : 0.65, ease: "sine.inOut" }) : null;
+    const reveal = location === "corridor" ? window.setTimeout(() => setCreatureVisible(true), reduced ? 50 : 250) : undefined;
+    const vanish = location === "corridor" ? window.setTimeout(() => setCreatureVisible(false), reduced ? 500 : 1000) : undefined;
+    const ready = window.setTimeout(() => setPassageReady(true), reduced ? 250 : 700);
     return () => { tween?.kill(); window.clearTimeout(reveal); window.clearTimeout(vanish); window.clearTimeout(ready); };
   }, [location]);
   function tune(value: number) {
     if (tuningLocked) return;
     const next = Math.max(880, Math.min(1080, value)); setFrequency(next);
-    if (next === 1044) {
-      if (archiveSignal) setArchiveLocked(true);
-      else if (thirdSignal) setThirdLocked(true);
-      else if (secondSignal) setSecondLocked(true);
-      else setLocked(true);
-    }
+    if (next === 1044 && !secondSignal && !thirdSignal && !archiveSignal) setLocked(true);
+  }
+  function advanceTransmission() {
+    if (activeClip) { finishTransmission(activeClip); return; }
+    if (revelationPhase >= 0) return;
+    if (recoveryComplete) { if (farewellLine < farewellDialogue.length - 1) setFarewellLine(farewellLine + 1); else setFarewellFinished(true); return; }
+    if (archiveSignal && !archiveFinished) { if (archiveLine < archiveDialogue.length - 1) setArchiveLine(archiveLine + 1); else setArchiveFinished(true); return; }
+    if (archivePower && restoredLine >= 0 && !restoredFinished) { if (restoredLine < restoredDialogue.length - 1) setRestoredLine(restoredLine + 1); else setRestoredFinished(true); return; }
+    if (personnelLine >= 0 && !personnelReplyFinished) { if (personnelLine < personnelDialogue.length - 1) setPersonnelLine(personnelLine + 1); else setPersonnelReplyFinished(true); return; }
+    if (thirdSignal && !thirdFinished) { if (thirdLine < controlDialogue.length - 1) setThirdLine(thirdLine + 1); else setThirdFinished(true); return; }
+    if (secondSignal && !secondFinished) { if (secondLine < mapDialogue.length - 1) setSecondLine(secondLine + 1); else setSecondFinished(true); return; }
+    if (locked && !finished) { if (line < dialogue.length - 1) setLine(line + 1); else setFinished(true); }
+  }
+  function skipTransmission() {
+    if (activeClip) { finishTransmission(activeClip); return; }
+    if (revelationPhase >= 0) { skipRevelationMotion(); return; }
+    if (recoveryComplete) { setFarewellLine(farewellDialogue.length - 1); setFarewellFinished(true); return; }
+    if (archiveSignal && !archiveFinished) { setArchiveLine(archiveDialogue.length - 1); setArchiveFinished(true); return; }
+    if (archivePower && restoredLine >= 0 && !restoredFinished) { setRestoredLine(restoredDialogue.length - 1); setRestoredFinished(true); return; }
+    if (personnelLine >= 0 && !personnelReplyFinished) { setPersonnelLine(personnelDialogue.length - 1); setPersonnelReplyFinished(true); return; }
+    if (thirdSignal && !thirdFinished) { setThirdLine(controlDialogue.length - 1); setThirdFinished(true); return; }
+    if (secondSignal && !secondFinished) { setSecondLine(mapDialogue.length - 1); setSecondFinished(true); return; }
+    setLine(dialogue.length - 1); setFinished(true);
   }
   function collectMap() {
     if (mapOwned) return;
-    setMapOwned(true); setInspection(null); setSecondSignal(true); setSecondLocked(false); setSecondLine(-1); setFrequency(1008); setHint(false); setRadioOpen(true);
+    setMapOwned(true); setInspection(null); setSecondSignal(true); setSecondLocked(true); setSecondLine(-1); setFrequency(1044); setHint(false); setRadioOpen(true);
   }
   function selectDestination(destination: "records" | "aux" | "archive" | "elevator") {
     if (destination === "elevator") {
@@ -394,20 +346,10 @@ export default function PartB({ muted, onComplete }: PartProps) {
     if (destination === "records") setInspection(null);
   }
   function enterAuxiliary() {
-    setLocation("aux-room"); setThirdSignal(true); setThirdLocked(false); setThirdLine(-1); setFrequency(1012); setHint(false); setRadioOpen(true);
+    setLocation("aux-room"); setThirdSignal(true); setThirdLocked(true); setThirdLine(-1); setFrequency(1044); setHint(false); setRadioOpen(true);
   }
   function playSwitch(warning: boolean) {
-    if (muted) return;
-    try {
-      const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain();
-      oscillator.type = warning ? "sawtooth" : "triangle";
-      oscillator.frequency.setValueAtTime(warning ? 180 : 75, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(warning ? 80 : 140, context.currentTime + 0.25);
-      gain.gain.setValueAtTime(0.025, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.28);
-      oscillator.connect(gain).connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.3);
-      oscillator.onended = () => { void context.close().catch(() => {}); };
-      void context.resume().catch(() => {});
-    } catch { /* Visual feedback remains available. */ }
+    if (!muted) audio?.sweep(warning ? 180 : 75, warning ? 80 : 140, .025, .28, warning ? "sawtooth" : "triangle");
   }
   function activateCircuit(circuit: Circuit) {
     if (activeCircuit || archivePower || restorationStep >= 0) return;
@@ -417,15 +359,15 @@ export default function PartB({ muted, onComplete }: PartProps) {
   }
   function openTerminalView(view: TerminalView) {
     setTerminalView(view);
-    if (view === "incident" && incidentEntry < 0) setIncidentEntry(0);
+    if (view === "incident" && incidentEntry < incidentEntries.length) { setIncidentEntry(incidentEntries.length); setIncidentViewed(true); }
     if (view === "recovery" && personnelViewed && incidentViewed && archiveFinished && suspenseStep < 0) setSuspenseStep(0);
   }
   function leavePersonnelRecord() {
     setTerminalView("menu");
-    if (!personnelViewed) { setPersonnelViewed(true); setPersonnelLine(0); setRadioOpen(true); }
+    if (!personnelViewed) { setPersonnelViewed(true); setPersonnelLine(-1); setPersonnelReplyFinished(true); setRadioOpen(false); }
   }
   function skipRevelationMotion() {
-    setRevelationSkipped(true); setRevelationPhase(22); setShowTranscript(true); setTerminalOpen(false); setRadioOpen(true);
+    audio?.stopSpeech(); setActiveClip(null); setRevelationFinished(true); setRevelationSkipped(true); setRevelationPhase(22); setShowTranscript(true); setTerminalOpen(false); setRadioOpen(true);
   }
   function executeRecovery() {
     if (!directorySelected || !eliasSelected || revelationPhase < 22 || recoveryStep >= 0 || recoveryComplete) return;
@@ -433,7 +375,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
   }
 
   function completeOnce() { if (completed.current) return; completed.current = true; onComplete(); }
-  function skipAscent() { setEndingSkipped(true); setEndingBeat(4); setLocation("ending"); }
+  function skipAscent() { audio?.stopSpeech(); setActiveClip(null); setEndingSkipped(true); setEndingBeat(4); setLocation("ending"); }
 
   if (location === "ending") return <section className={styles.ending} aria-label="Recovery complete">
     <div className={styles.endingSun} aria-hidden="true" /><div className={styles.endingDust} aria-hidden="true" />
@@ -447,7 +389,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
     </div>
   </section>;
 
-  return <section className={styles.stage} aria-label={location === "archive-room" ? "Powered system archive" : location === "aux-room" ? "Auxiliary power control room" : inside ? "Maintenance records room" : "Service corridor after the encounter"} data-door={atDoor} data-inside={inside} data-access={accessStep} data-location={location} data-powered={archivePower} data-reveal={revelationPhase >= 0} data-recovery-step={recoveryStep} data-recovered={recoveryComplete}>
+  return <section className={styles.stage} aria-label={location === "archive-room" ? "Powered system archive" : location === "aux-room" ? "Auxiliary power control room" : inside ? "Maintenance records room" : "Service corridor after the encounter"} data-door={atDoor} data-inside={inside} data-access={accessStep} data-location={location} data-powered={archivePower} data-terminal={terminalOpen} data-reveal={revelationPhase >= 0} data-recovery-step={recoveryStep} data-recovered={recoveryComplete}>
     <div className={styles.world}>
       <div ref={depth} className={styles.depth} aria-hidden="true">
         <div className={styles.ceiling} /><div className={styles.floor} /><div className={styles.leftWall} /><div className={styles.rightWall} />
@@ -466,7 +408,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
         <button className={`${styles.roomHotspot} ${styles.mapSpot}`} type="button" aria-label="Inspect folded building map" onClick={() => setInspection("map")}>Inspect folded map</button>
       </div>}
       {(location === "corridor" || location === "aux-door" || location === "archive-corridor" || location === "archive-door" || location === "return-corridor" || location === "return-door") && <div className={styles.passage} aria-label={location.startsWith("return") ? "Restored route to the service elevator" : location.startsWith("archive") ? "Powered passage to system archive" : "Narrow passage to auxiliary control"} data-powered={location.startsWith("archive") || location.startsWith("return")} data-return={location.startsWith("return")}>
-        <div ref={passage} className={styles.passageDepth} aria-hidden="true"><div className={styles.passageCeiling} /><div className={styles.passageFloor} /><div className={styles.passageLeft} /><div className={styles.passageRight} /><div className={styles.passageFrame} /><div className={styles.passagePipes} /><div className={styles.passageVent} /><div className={styles.passageLight} /><div className={styles.passageEmergency} /><div className={styles.auxDoor} /><div className={styles.passageFog} />{creatureVisible && <svg className={styles.passageCreature} viewBox="0 0 160 420"><path d="M77 9 C106 -3 106 40 94 55 L113 86 L119 175 L151 284 L140 301 L99 198 L97 268 L125 399 L104 412 L74 293 L59 409 L35 414 L50 261 L51 164 L21 279 L9 271 L33 132 L47 78 L67 55 C48 36 54 13 77 9Z" /><path d="M80 67 L92 163 L68 248" className={styles.creatureSeam} /></svg>}<div className={styles.passageShade} /></div>
+        <div ref={passage} className={styles.passageDepth} aria-hidden="true"><div className={styles.passageCeiling} /><div className={styles.passageFloor} /><div className={styles.passageLeft} /><div className={styles.passageRight} /><div className={styles.passageFrame} /><div className={styles.passagePipes} /><div className={styles.passageVent} /><div className={styles.passageLight} /><div className={styles.passageEmergency} /><div className={styles.auxDoor} /><div className={styles.passageFog} />{creatureVisible && <Image className={styles.passageCreature} src="/assets/part-a/creature.png" alt="" fill unoptimized />}<div className={styles.passageShade} /></div>
         <div className={styles.passageSign}>{location.startsWith("return") ? <>SERVICE ELEVATOR<br />RETURN ROUTE<br /><small>SYSTEM ACCESS RESTORED</small></> : location.startsWith("archive") ? <>SYSTEM ARCHIVE<br />SECTOR C<br /><small>AUTHORIZED PERSONNEL ONLY</small></> : <>AUXILIARY CONTROL<br />SECTOR C<br /><small>AUTHORIZED PERSONNEL ONLY</small></>}</div>
         {location === "corridor" && passageReady && <button className={styles.passageHotspot} type="button" onClick={() => setLocation("aux-door")}>Approach auxiliary control door</button>}
         {location === "aux-door" && <><div className={styles.auxPlate}>AUXILIARY POWER CONTROL<br /><span>HIGH VOLTAGE</span><br /><small>AUTHORIZED MAINTENANCE PERSONNEL ONLY</small></div><button className={styles.auxEnter} type="button" onClick={enterAuxiliary}>Enter auxiliary power control room</button></>}
@@ -475,12 +417,12 @@ export default function PartB({ muted, onComplete }: PartProps) {
         {location === "return-corridor" && passageReady && <button className={styles.passageHotspot} type="button" onClick={() => setLocation("return-door")}>Approach service elevator</button>}
         {location === "return-door" && <div className={styles.returnLift}><div className={styles.auxPlate}>SERVICE ELEVATOR<br /><span>RETURN ROUTE ESTABLISHED</span><br /><small>SERVICE ELEVATOR OPERATIONAL</small></div><div className={styles.returnLiftFrame}><div className={styles.returnLiftIndicator}>{elevatorCall === "idle" ? "404" : elevatorCall === "called" ? "▴" : "404"}</div><div className={styles.returnLiftOpening} data-open={elevatorCall === "open"}><div /><div /></div></div><button className={styles.returnCall} type="button" disabled={elevatorCall !== "idle"} onClick={() => { setElevatorCall("called"); playSwitch(false); }} aria-label="Call service elevator">{elevatorCall === "idle" ? "CALL ELEVATOR" : elevatorCall === "called" ? "ELEVATOR CALLED" : "ELEVATOR ARRIVED"}<i /></button>{elevatorCall === "open" && <button className={styles.returnEnter} type="button" onClick={() => setLocation("elevator-inside")}>Enter service elevator</button>}</div>}
       </div>}
-      {location === "elevator-inside" && <div className={`${elevatorStyles.scene} ${styles.returnInterior}`} data-ascent={ascentStep} aria-label="Service elevator interior"><div className={elevatorStyles.camera}><div className={elevatorStyles.ceiling} /><div className={elevatorStyles.leftWall} /><div className={elevatorStyles.rightWall} /><div className={elevatorStyles.floor} /><div className={elevatorStyles.backWall} /><div className={elevatorStyles.doorFrame}><div className={styles.daylight} data-open={ascentStep >= 7} /><div className={elevatorStyles.leftDoor} /><div className={elevatorStyles.rightDoor} /></div><div className={elevatorStyles.railLeft} /><div className={elevatorStyles.railRight} /><div className={elevatorStyles.overhead} /><div className={elevatorStyles.vignette} /></div><div className={elevatorStyles.indicator}><span className={elevatorStyles.indicatorLabel}>FLOOR</span><strong className={elevatorStyles.digits}>{ascentStep >= 4 ? "200" : ascentStep === 3 ? "4_4" : "404"}</strong><span className={elevatorStyles.direction}>{ascentStep >= 4 ? "ARRIVED" : ascentStep >= 0 ? "▲" : "STANDBY"}</span></div><div className={elevatorStyles.panel}><span className={elevatorStyles.panelLabel}>SERVICE LIFT / CONTROL</span><button type="button" className={`${elevatorStyles.metalButton} ${styles.surfaceButton}`} disabled={ascentStep >= 0} onClick={() => { setAscentStep(0); playSwitch(false); }}>200 <small>SURFACE LEVEL</small></button><span className={elevatorStyles.serial}>DESTINATION AVAILABLE<br />SURFACE LEVEL</span></div><div className={styles.liftNarration} role="status" aria-live="polite">{ascentStep < 0 ? "The familiar elevator waits. The surface button is illuminated." : ascentStep < 3 ? "The doors close. The elevator begins to rise." : ascentStep < 5 ? "The floor indicator steadies. 404 becomes 200." : ascentStep === 5 ? <>SIGNAL CLEAR<br />ELIAS: “You can go home now.”</> : ascentStep === 6 ? <>SIGNAL CLEAR<br />ELIAS: “So can I.”</> : ascentStep === 7 ? "TRANSMISSION ENDED" : "Daylight enters as the doors open."}</div>{ascentStep >= 0 && <button type="button" className={styles.skipAscent} onClick={skipAscent}>Skip cinematic / read ending</button>}</div>}
+      {location === "elevator-inside" && <div className={`${elevatorStyles.scene} ${styles.returnInterior}`} data-ascent={ascentStep} aria-label="Service elevator interior"><div className={elevatorStyles.camera}><div className={elevatorStyles.ceiling} /><div className={elevatorStyles.leftWall} /><div className={elevatorStyles.rightWall} /><div className={elevatorStyles.floor} /><div className={elevatorStyles.backWall} /><div className={elevatorStyles.doorFrame}><div className={styles.daylight} data-open={ascentStep >= 7} /><div className={elevatorStyles.leftDoor} /><div className={elevatorStyles.rightDoor} /></div><div className={elevatorStyles.railLeft} /><div className={elevatorStyles.railRight} /><div className={elevatorStyles.overhead} /><div className={elevatorStyles.vignette} /></div><div className={elevatorStyles.indicator}><span className={elevatorStyles.indicatorLabel}>FLOOR</span><strong className={elevatorStyles.digits}>{ascentStep >= 4 ? "200" : ascentStep === 3 ? "4_4" : "404"}</strong><span className={elevatorStyles.direction}>{ascentStep >= 4 ? "ARRIVED" : ascentStep >= 0 ? "▲" : "STANDBY"}</span></div><div className={elevatorStyles.panel}><span className={elevatorStyles.panelLabel}>SERVICE LIFT / CONTROL</span><button type="button" className={`${elevatorStyles.metalButton} ${styles.surfaceButton}`} disabled={ascentStep >= 0} onClick={() => { setAscentStep(0); playSwitch(false); }}>200 <small>SURFACE LEVEL</small></button><span className={elevatorStyles.serial}>DESTINATION AVAILABLE<br />SURFACE LEVEL</span></div><div className={styles.liftNarration} role="status" aria-live="polite">{ascentStep < 0 ? "The familiar elevator waits. The surface button is illuminated." : ascentStep < 3 ? "The doors close. The elevator begins to rise." : ascentStep < 5 ? "The floor indicator steadies. 404 becomes 200." : ascentStep === 5 ? <>SIGNAL CLEAR<br />ELIAS: “{lines.final}”</> : ascentStep === 6 ? "SIGNAL CLEAR / TRANSMISSION ENDED" : ascentStep === 7 ? "TRANSMISSION ENDED" : "Daylight enters as the doors open."}</div>{ascentStep >= 0 && <button type="button" className={styles.skipAscent} onClick={skipAscent}>Skip cinematic / read ending</button>}</div>}
       {location === "aux-room" && <div className={styles.controlRoom} aria-label="Auxiliary electrical control room"><div className={styles.controlCeiling} /><div className={styles.controlFloor} /><div className={styles.controlBack} /><div className={styles.switchboards}><i /><i /><i /><i /></div><div className={styles.electricalCabinet} /><div className={styles.deadCables} /><div className={styles.controlLamp} /><div className={styles.controlFan} /><div className={styles.hazardSign}>HIGH VOLTAGE<br />EMERGENCY SUPPLY</div><div className={styles.controlShade} /><div className={styles.discovered}><strong>LOCATION DISCOVERED</strong><span>Auxiliary Power Control Room</span><small>{archivePower ? "ARCHIVE CONNECTION ACTIVE" : thirdFinished ? "OBJECTIVE UPDATED / Identify and restore the archive power circuit." : "OBJECTIVE UPDATED / Restore power to the archive terminal."}</small></div>{thirdFinished && <button className={styles.panelHotspot} type="button" onClick={() => { setPanelOpen(true); setRadioOpen(false); }} aria-label="Inspect auxiliary power distribution panel">Inspect power distribution panel</button>}</div>}
       {location === "archive-room" && <div className={styles.archiveRoom} aria-label="Powered system archive room" data-suspense={suspenseStep >= 1}><div className={styles.archiveCeiling} /><div className={styles.archiveFloor} /><div className={styles.archiveBack} /><div className={styles.archiveRacks}><i /><i /><i /></div><div className={styles.archiveStorage}><i /><i /><i /></div><div className={styles.archiveFiles} /><div className={styles.archiveCables} /><div className={styles.archiveLight} /><div className={styles.archiveDoorway} /><div className={styles.archiveDesk}><div className={styles.archiveTerminal}><span>DIRECTORY RECOVERY</span><small>STANDBY / AUTHORIZED ACCESS</small></div><div className={styles.archiveKeyboard} /></div><div className={styles.archiveDust} /><div className={styles.archiveShade} /><div className={styles.discovered}><strong>LOCATION DISCOVERED</strong><span>System Archive</span><small>{farewellFinished ? "OBJECTIVE UPDATED / Return to the service elevator." : revelationPhase >= 22 ? "OBJECTIVE UPDATED / Restore the directory. Recover Elias." : suspenseStep >= 1 ? "SIGNAL INTERFERENCE DETECTED / UNKNOWN PRESENCE NEARBY" : "The directory recovery terminal is powered. Its records remain sealed."}</small></div><button type="button" className={styles.terminalHotspot} disabled={(revelationPhase >= 0 && revelationPhase < 22) || (recoveryStep >= 0 && !farewellFinished)} onClick={() => { setTerminalOpen(true); if (bootStep < 0) { setBootStep(0); playSwitch(false); } }} aria-label={farewellFinished ? "View recovery confirmation" : revelationPhase >= 22 ? "Approach recovery interface" : "Approach archive terminal"}>{farewellFinished ? "View recovery confirmation" : revelationPhase >= 22 ? "Approach recovery interface" : "Inspect archive terminal"}</button></div>}
       {location === "archive-room" && revelationPhase >= 0 && <div className={styles.revelationLayer} data-phase={revelationPhase} data-hand={revelationPhase >= 4} data-soft={revelationPhase >= 14} data-point={revelationPhase >= 17} data-release={recoveryStep >= 4 || eliasReleased} aria-label="Creature at the archive doorway">
         <div className={styles.revelationDoor} aria-hidden="true" />
-        {revelationPhase >= 2 && !farewellFinished && <div className={styles.creaturePose}><svg ref={revealedCreature} className={styles.revealedCreature} viewBox="0 0 160 420" aria-hidden="true"><path d="M77 9 C106 -3 106 40 94 55 L113 86 L119 175 L151 284 L140 301 L99 198 L97 268 L125 399 L104 412 L74 293 L59 409 L35 414 L50 261 L51 164 L21 279 L9 271 L33 132 L47 78 L67 55 C48 36 54 13 77 9Z" /><path d="M80 67 L92 163 L68 248" className={styles.creatureSeam} /><path d="M70 58 Q80 45 90 58 L95 130 L88 228 L72 228 L63 130Z" className={styles.humanTrace} /><path d="M44 112 Q24 123 22 155 L28 162" className={styles.cautiousHand} /><path d="M106 104 Q128 126 149 145 L158 139" className={styles.pointingArm} /></svg></div>}
+        {revelationPhase >= 2 && !farewellFinished && <div className={styles.creaturePose}><Image ref={revealedCreature} className={styles.revealedCreature} src="/assets/part-a/creature.png" alt="" fill unoptimized /></div>}
         <div className={styles.revelationReadout} role="status" aria-live="polite">{farewellFinished ? <><strong>RECOVERY COMPLETE</strong><br />NAVIGATION DIRECTORY: {directoryRestored ? "RESTORED" : "CORRUPTED"}<br />PERSONNEL RECORD: {personnelRecovered ? "RECOVERED" : "UNRESOLVED"}<br />PERSONNEL NAME: ELIAS<br />PERSONNEL STATUS: {eliasReleased ? "RELEASED" : "UNRESOLVED"}<br />RETURN ROUTE: ESTABLISHED<br />SYSTEM INTEGRITY: RESTORED<br /><strong>NO ONE LEFT BEHIND.</strong></> : recoveryComplete ? <>SIGNAL STABLE<br />CONNECTION RESTORED<br />PERSONNEL SIGNATURE RESOLVED</> : recoveryStep >= 0 ? <><strong>{recoveryMessages[recoveryStep]}</strong><div className={styles.recoveryBar}><i style={{ width: `${((recoveryStep + 1) / recoveryMessages.length) * 100}%` }} /></div></> : revelationPhase < 6 ? <>UNRESOLVED PERSONNEL SIGNATURE DETECTED<br />SIGNAL SOURCE APPROACHING<br />IDENTIFICATION IN PROGRESS...</> : revelationPhase === 6 ? "PERSONNEL SIGNATURE MATCH FOUND" : revelationPhase === 7 ? "CROSS-REFERENCING ARCHIVE RECORDS..." : revelationPhase < 21 ? <>IDENTITY CONFIRMED<br /><strong>NAME: ELIAS</strong><br />ROLE: SYSTEM MAINTENANCE ENGINEER<br />STATUS: UNRESOLVED</> : <>DIRECTORY RECOVERY SYSTEM<br />NAVIGATION INDEX: CORRUPTED<br />PERSONNEL RECORD: UNRESOLVED<br /><strong>LINKED RECOVERY TARGETS DETECTED</strong><br />TARGET 01 — NAVIGATION DIRECTORY<br />TARGET 02 — PERSONNEL RECORD: ELIAS<br />RECOVERY AUTHORIZATION REQUIRED</>}</div>
         {revelationPhase < 22 && <button type="button" className={styles.skipReveal} onClick={skipRevelationMotion}>Skip motion / read full transmission</button>}
         {revelationPhase >= 22 && recoveryStep < 0 && <><button type="button" className={styles.reviewReveal} onClick={() => setShowTranscript(true)}>Review Elias&apos;s transmission</button><button type="button" className={styles.recoveryApproach} onClick={() => { setTerminalView("recovery"); setTerminalOpen(true); }}>Approach recovery interface</button></>}
@@ -519,7 +461,7 @@ export default function PartB({ muted, onComplete }: PartProps) {
             {terminalView === "menu" && <div className={styles.terminalContent}><p>SYSTEM POWER: RESTORED<br />DIRECTORY INDEX: CORRUPTED<br />REQUESTED PAGE: NOT FOUND<br />RECOVERY STATUS: INCOMPLETE</p><div className={styles.terminalMenu}><button type="button" onClick={() => openTerminalView("personnel")}>[01] PERSONNEL RECORDS {personnelViewed ? "· VERIFIED" : ""}</button><button type="button" onClick={() => openTerminalView("incident")}>[02] INCIDENT REPORT {incidentViewed ? "· VERIFIED" : ""}</button><button type="button" onClick={() => openTerminalView("recovery")}>[03] DIRECTORY RECOVERY</button></div></div>}
             {terminalView === "personnel" && <div className={styles.terminalContent}><p>PERSONNEL DATABASE<br />RECORD RECOVERED</p><div className={styles.personnelRecord}><div className={styles.employeePortrait} aria-label="Faded human maintenance engineer photograph"><i /></div><p>NAME: ELIAS<br />DEPARTMENT: MAINTENANCE DIVISION<br />ROLE: SYSTEM MAINTENANCE ENGINEER<br />CLEARANCE: LEVEL 03<br />LAST KNOWN LOCATION: SUBLEVEL 404<br />EVACUATION STATUS: UNCONFIRMED</p></div><p>PERSONNEL STATUS: UNRESOLVED</p><button type="button" className={styles.menuReturn} onClick={leavePersonnelRecord}>← RETURN TO INDEX</button></div>}
             {terminalView === "incident" && <div className={styles.terminalContent}><p>CLASSIFIED INCIDENT REPORT<br />INCIDENT REFERENCE: 404<br />STATUS: UNRESOLVED</p><div className={styles.incidentEntries} aria-live="polite">{incidentEntries.slice(0, Math.min(incidentEntry + 1, incidentEntries.length)).map((entry, index) => <section key={entry[0]}><h3>{entry[0]}</h3><p>“{entry[1]}”</p>{index === 3 && <p>“{entry[2]}”</p>}</section>)}</div>{incidentViewed && <p>FINAL STATUS:<br />DIRECTORY RECOVERY FAILED<br />PERSONNEL RECORD UNRESOLVED</p>}<button type="button" className={styles.menuReturn} onClick={() => setTerminalView("menu")}>← RETURN TO INDEX</button></div>}
-            {terminalView === "recovery" && <div className={styles.terminalContent}>{recoveryComplete ? <div className={styles.recoveryConfirmation}><h2>RECOVERY COMPLETE</h2><p>NAVIGATION DIRECTORY: RESTORED<br />PERSONNEL RECORD: RECOVERED<br />PERSONNEL NAME: ELIAS<br />PERSONNEL STATUS: RELEASED</p><p>RETURN ROUTE: ESTABLISHED<br />SYSTEM INTEGRITY: RESTORED</p><strong>NO ONE LEFT BEHIND.</strong><p>OBJECTIVE UPDATED<br />Return to the service elevator.</p></div> : recoveryStep >= 0 ? <div className={styles.recoveryProgress}><h2>FINAL RECOVERY PROTOCOL</h2><p>{recoveryMessages[recoveryStep]}</p><div className={styles.recoveryBar}><i style={{ width: `${((recoveryStep + 1) / recoveryMessages.length) * 100}%` }} /></div><small>LINKED TARGETS / 02 OF 02</small></div> : revelationPhase >= 22 ? <><p>FINAL RECOVERY PROTOCOL</p><p>NAVIGATION DIRECTORY: CORRUPTED<br />PERSONNEL RECORD: UNRESOLVED</p><p className={styles.terminalWarning}>LINKED RECOVERY TARGETS DETECTED</p><div className={styles.recoveryTargets}><button type="button" aria-pressed={directorySelected} onClick={() => setDirectorySelected(v => !v)}><span>[01] RESTORE NAVIGATION DIRECTORY</span><small>Purpose: Reconstruct the missing navigation routes.</small><b>{directorySelected ? "TARGET SELECTED" : "TARGET INACTIVE"}</b></button><button type="button" aria-pressed={eliasSelected} onClick={() => setEliasSelected(v => !v)}><span>[02] RECOVER PERSONNEL RECORD — ELIAS</span><small>Purpose: Resolve stranded personnel signature.</small><b>{eliasSelected ? "TARGET SELECTED" : "TARGET INACTIVE"}</b></button></div>{directorySelected && !eliasSelected && <p className={styles.recoveryCaution} role="status">WARNING: UNRESOLVED PERSONNEL SIGNATURE REMAINS.</p>}<button type="button" className={styles.executeRecovery} disabled={!directorySelected || !eliasSelected} onClick={executeRecovery}>EXECUTE RECOVERY</button></> : personnelViewed && incidentViewed && archiveFinished ? <><p>DIRECTORY RECOVERY SYSTEM</p><p>NAVIGATION INDEX: CORRUPTED<br />PERSONNEL RECORDS: INCOMPLETE</p><p className={styles.terminalWarning}>UNRESOLVED PERSONNEL SIGNATURE DETECTED<br />SEARCHING FOR SOURCE...</p>{suspenseStep >= 1 && <p className={styles.terminalWarning}>SIGNAL INTERFERENCE DETECTED<br />UNKNOWN PRESENCE NEARBY</p>}{suspenseStep >= 2 && <p>RECEIVER LINK UNSTABLE <span className={styles.cursor}>█</span></p>}</> : <p>RECOVERY ACCESS RESTRICTED<br /><br />REQUIRED ARCHIVE RECORDS NOT VERIFIED</p>}<button type="button" className={styles.menuReturn} onClick={() => setTerminalView("menu")}>← RETURN TO INDEX</button></div>}
+            {terminalView === "recovery" && <div className={styles.terminalContent}>{recoveryComplete ? <div className={styles.recoveryConfirmation}><h2>RECOVERY COMPLETE</h2><p>NAVIGATION DIRECTORY: RESTORED<br />PERSONNEL RECORD: RECOVERED<br />PERSONNEL NAME: ELIAS<br />PERSONNEL STATUS: RELEASED</p><p>RETURN ROUTE: ESTABLISHED<br />SYSTEM INTEGRITY: RESTORED</p><strong>NO ONE LEFT BEHIND.</strong><p>OBJECTIVE UPDATED<br />Return to the service elevator.</p></div> : recoveryStep >= 0 ? <div className={styles.recoveryProgress}><h2>FINAL RECOVERY PROTOCOL</h2><p>{recoveryMessages[recoveryStep]}</p><div className={styles.recoveryBar}><i style={{ width: `${((recoveryStep + 1) / recoveryMessages.length) * 100}%` }} /></div><small>LINKED TARGETS / 02 OF 02</small></div> : revelationPhase >= 22 ? <><p>FINAL RECOVERY PROTOCOL</p><p>NAVIGATION DIRECTORY: CORRUPTED<br />PERSONNEL RECORD: UNRESOLVED</p><p className={styles.terminalWarning}>LINKED RECOVERY TARGETS DETECTED</p><div className={styles.recoveryTargets}><button type="button" aria-pressed={directorySelected} onClick={() => setDirectorySelected(v => !v)}><span>[01] RESTORE NAVIGATION DIRECTORY</span><small>Purpose: Reconstruct the missing navigation routes.</small><b>{directorySelected ? "TARGET SELECTED" : "TARGET INACTIVE"}</b></button><button type="button" aria-pressed={eliasSelected} onClick={() => setEliasSelected(v => !v)}><span>[02] RECOVER PERSONNEL RECORD — ELIAS</span><small>Purpose: Resolve stranded personnel signature.</small><b>{eliasSelected ? "TARGET SELECTED" : "TARGET INACTIVE"}</b></button></div>{directorySelected && !eliasSelected && <p className={styles.recoveryCaution} role="status">WARNING: UNRESOLVED PERSONNEL SIGNATURE REMAINS.</p>}<button type="button" className={styles.executeRecovery} disabled={!directorySelected || !eliasSelected} onClick={executeRecovery}>EXECUTE RECOVERY</button></> : personnelViewed && incidentViewed && archiveFinished ? <><p>DIRECTORY RECOVERY SYSTEM</p><p>NAVIGATION INDEX: CORRUPTED<br />PERSONNEL RECORDS: INCOMPLETE</p><p className={styles.terminalWarning}>UNRESOLVED PERSONNEL SIGNATURE DETECTED<br />SEARCHING FOR SOURCE...</p>{suspenseStep >= 1 && <p className={styles.terminalWarning}>SIGNAL INTERFERENCE DETECTED<br />UNKNOWN PRESENCE NEARBY</p>}{suspenseStep >= 2 && <p>RECEIVER LINK UNSTABLE <span className={styles.cursor}>█</span></p>}</> : <p>RECOVERY ACCESS LOCKED<br />Review both reports and receive the archive transmission to unlock recovery.<br />PERSONNEL RECORD: {personnelViewed ? "VERIFIED" : "NOT REVIEWED"}<br />INCIDENT REPORT: {incidentViewed ? "VERIFIED" : "NOT REVIEWED"}<br />ELIAS TRANSMISSION: {archiveFinished ? "RECEIVED" : "WAITING"}</p>}<button type="button" className={styles.menuReturn} onClick={() => setTerminalView("menu")}>← RETURN TO INDEX</button></div>}
           </>}
           <span className={styles.cursor} aria-hidden="true">█</span>
         </div>
@@ -548,12 +490,16 @@ export default function PartB({ muted, onComplete }: PartProps) {
       </div>
     </div>}
     {showTranscript && <div className={styles.transcriptOverlay} role="dialog" aria-modal="true" aria-label="Elias revelation transcript"><div className={styles.transcriptPaper}><button type="button" onClick={() => setShowTranscript(false)} aria-label="Close transmission transcript">×</button><small>ARCHIVE RECEIVER / RECOVERED TRANSMISSION</small><h2>IDENTITY CONFIRMED</h2><p>NAME: ELIAS<br />ROLE: SYSTEM MAINTENANCE ENGINEER<br />STATUS: UNRESOLVED</p>{Object.entries(revelationDialogue).map(([phase, text]) => <p key={phase}><b>ELIAS:</b> “{text}”</p>)}<h3>LINKED RECOVERY TARGETS DETECTED</h3><p>TARGET 01 — NAVIGATION DIRECTORY<br />TARGET 02 — PERSONNEL RECORD: ELIAS<br />RECOVERY AUTHORIZATION REQUIRED</p><p>OBJECTIVE UPDATED<br />Restore the directory. Recover Elias.</p></div></div>}
-    {radioOpen && <section className={styles.radio} aria-label="Analog field receiver">
-      <div className={styles.radioHead}><span>FIELD RECEIVER / FM</span><span>{tuningLocked ? "LOCKED" : "SEARCH"}</span><button type="button" className={styles.radioClose} onClick={() => setRadioOpen(false)} aria-label="Lower receiver">×</button></div>
-      <div className={styles.instrument}><div className={styles.dial}><input id="part-b-frequency" type="range" min="880" max="1080" step="1" value={frequency} disabled={tuningLocked} onChange={e => tune(Number(e.target.value))} aria-valuetext={`${(frequency / 10).toFixed(1)} megahertz`} /><span style={{ transform: `rotate(${((frequency - 880) / 200) * 270 - 135}deg)` }} /></div><div className={styles.readout}><output htmlFor="part-b-frequency">{(frequency / 10).toFixed(1)} <small>MHz</small></output><label htmlFor="part-b-signal">SIGNAL {strength}%</label><meter id="part-b-signal" min="0" max="100" value={strength}>{strength}%</meter></div><div className={styles.speaker} aria-label="Speaker grille" /></div>
-      <div className={styles.adjust}><button type="button" disabled={tuningLocked} onClick={() => tune(frequency - 1)} aria-label="Tune down 0.1 megahertz">− 0.1</button><span>88.0 — 108.0</span><button type="button" disabled={tuningLocked} onClick={() => tune(frequency + 1)} aria-label="Tune up 0.1 megahertz">+ 0.1</button></div>
-      <p className={styles.clue}>{hint && !tuningLocked ? "The old service channel was just past 104 MHz. Four small clicks." : "Turn the dial, or use the arrow keys."}</p>
-      <div className={styles.subtitle} role="status" aria-live="polite">{recoveryComplete && farewellLine >= 0 ? <><span>ELIAS / SIGNAL CLEAR:</span> “{farewellDialogue[farewellLine]}”</> : recoveryStep >= 0 ? "[Relay clicks. The receiver clears.]" : revelationPhase >= 0 ? revelationDialogue[revelationPhase] ? <><span>ELIAS{revelationPhase < 9 ? " / DISTORTED" : ""}:</span> “{revelationDialogue[revelationPhase]}”</> : revelationPhase < 9 ? "[Static. The figure moves with the signal.]" : "[The receiver falls quiet.]" : suspenseStep >= 1 ? <><span>ELIAS / SIGNAL BREAKING:</span> “{suspenseStep >= 2 ? "There's something I need to tell you." : "Wait..."}”</> : archiveSignal ? archiveLocked ? archiveLine >= 0 ? <><span>ELIAS:</span> “{archiveDialogue[archiveLine]}”</> : "[Static clears. A voice takes a breath.]" : strength > 85 ? "[Static fades] A voice is almost clear. Adjust by one small step." : strength > 40 ? "[Broken voice] The signal is getting stronger." : "[Intermittent static] No clear voice." : personnelLine >= 0 && !personnelReplyFinished ? <><span>ELIAS / DISTURBED:</span> “{personnelDialogue[personnelLine]}”</> : archivePower && restoredLine >= 0 ? <><span>ELIAS:</span> “{restoredDialogue[restoredLine]}”</> : tuningLocked ? thirdSignal ? thirdLine >= 0 ? <><span>ELIAS:</span> “{controlDialogue[thirdLine]}”</> : "[Static clears. A voice takes a breath.]" : secondSignal ? secondLine >= 0 ? <><span>ELIAS:</span> “{mapDialogue[secondLine]}”</> : "[Static clears. A voice takes a breath.]" : line >= 0 ? <><span>ELIAS:</span> “{dialogue[line]}”</> : "[Static clears. A voice takes a breath.]" : strength > 85 ? "[Static fades] A voice is almost clear. Adjust by one small step." : strength > 40 ? "[Broken voice] The signal is getting stronger." : "[Intermittent static] No clear voice."}</div>
+    {radioOpen && <section className={`${styles.radio} ${receiverStyles.radio}`} aria-label="Analog field receiver">
+      <div className={`${styles.radioHead} ${receiverStyles.heading}`}><span>FIELD RECEIVER / FM</span><span>{tuningLocked ? "LOCKED" : "SEARCH"}</span><button type="button" className={styles.radioClose} onClick={() => setRadioOpen(false)} aria-label="Lower receiver">×</button></div>
+      <div className={receiverStyles.instrument}><div className={receiverStyles.readout}><output htmlFor="part-b-frequency">{(frequency / 10).toFixed(1)} <small>MHz</small></output><label htmlFor="part-b-signal">SIGNAL {strength}%</label><meter id="part-b-signal" min="0" max="100" value={strength}>{strength}%</meter></div></div>
+      <label className={receiverStyles.label} htmlFor="part-b-frequency">Tuning frequency</label>
+      <div className={receiverStyles.scale}><div className={receiverStyles.markings} aria-hidden="true">{[88, 93, 98, 103, 108].map((mhz, index) => <span key={mhz} style={{ left: `${index * 25}%` }}>{mhz}</span>)}</div><input className={receiverStyles.slider} id="part-b-frequency" type="range" min="880" max="1080" step="1" value={frequency} disabled={tuningLocked} onChange={e => tune(Number(e.target.value))} aria-label="Tuning frequency" aria-valuetext={`${(frequency / 10).toFixed(1)} megahertz`} /></div>
+      <div className={`${styles.adjust} ${receiverStyles.adjust}`}><button type="button" disabled={tuningLocked} onClick={() => tune(frequency - 1)} aria-label="Tune down 0.1 megahertz">− 0.1</button><span>88.0 — 108.0 MHz</span><button type="button" disabled={tuningLocked} onClick={() => tune(frequency + 1)} aria-label="Tune up 0.1 megahertz">+ 0.1</button></div>
+      {!tuningLocked && <p className={`${styles.clue} ${receiverStyles.clue}`}>{hint ? "The old service channel was just past 104 MHz. Four small clicks." : "Turn the slider or use the arrow keys."}</p>}
+      <div className={`${styles.subtitle} ${receiverStyles.subtitle}`} role="status" aria-live="polite">{recoveryComplete && farewellLine >= 0 ? <><span>ELIAS / SIGNAL CLEAR:</span> “{farewellDialogue[farewellLine]}”</> : recoveryStep >= 0 ? "[Relay clicks. The receiver clears.]" : revelationPhase >= 0 ? activeClip === "revelation" ? <><span>ELIAS / SIGNAL CLEAR:</span> “{lines.revelation}”</> : revelationDialogue[revelationPhase] ? <><span>ELIAS{revelationPhase < 9 ? " / DISTORTED" : ""}:</span> “{revelationDialogue[revelationPhase]}”</> : revelationPhase < 9 ? "[Static. The figure moves with the signal.]" : "[The receiver falls quiet.]" : suspenseStep >= 1 ? <><span>ELIAS / SIGNAL BREAKING:</span> “{suspenseStep >= 2 ? "There's something I need to tell you." : "Wait..."}”</> : archiveSignal ? archiveLocked ? archiveLine >= 0 ? <><span>ELIAS:</span> “{archiveDialogue[archiveLine]}”</> : "[Static clears. A voice takes a breath.]" : strength > 85 ? "[Static fades] A voice is almost clear. Adjust by one small step." : strength > 40 ? "[Broken voice] The signal is getting stronger." : "[Intermittent static] No clear voice." : personnelLine >= 0 && !personnelReplyFinished ? <><span>ELIAS / DISTURBED:</span> “{personnelDialogue[personnelLine]}”</> : archivePower && restoredLine >= 0 ? <><span>ELIAS:</span> “{restoredDialogue[restoredLine]}”</> : tuningLocked ? thirdSignal ? thirdLine >= 0 ? <><span>ELIAS:</span> “{controlDialogue[thirdLine]}”</> : "[Static clears. A voice takes a breath.]" : secondSignal ? secondLine >= 0 ? <><span>ELIAS:</span> “{mapDialogue[secondLine]}”</> : "[Static clears. A voice takes a breath.]" : line >= 0 ? <><span>ELIAS:</span> “{dialogue[line]}”</> : "[Static clears. A voice takes a breath.]" : strength > 85 ? "[Static fades] A voice is almost clear. Adjust by one small step." : strength > 40 ? "[Broken voice] The signal is getting stronger." : "[Intermittent static] No clear voice."}</div>
+      {tuningLocked && <details className={styles.transmissionTranscript}><summary>Read transmission transcript</summary><ol>{transcriptLines.map((entry, index) => <li key={`${index}-${entry}`}>{entry}</li>)}</ol></details>}
+      {tuningLocked && hasSkippableDialogue && <div className={styles.transmissionActions}><button type="button" className={styles.skipTransmission} onClick={advanceTransmission}>Continue dialogue</button><button type="button" className={styles.skipTransmission} onClick={skipTransmission}>{revelationPhase >= 0 ? "Skip to recovery choices" : "Skip dialogue"}</button></div>}
     </section>}
   </section>;
 }
